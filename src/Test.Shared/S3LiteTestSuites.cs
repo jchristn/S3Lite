@@ -16,8 +16,9 @@ namespace Test.Shared
     using static Test.Shared.S3LiteConnectivityTests;
     using static Test.Shared.S3LiteGuardTests;
     using static Test.Shared.S3LiteInternalSurfaceTests;
-    using static Test.Shared.S3LiteObjectLifecycleTests;
+    using static Test.Shared.S3LiteMultipartLiveTests;
     using static Test.Shared.S3LiteMultipartSuites;
+    using static Test.Shared.S3LiteObjectLifecycleTests;
     using static Test.Shared.S3LiteStreamingSuites;
     using static Test.Shared.S3LiteSyntheticSuites;
     using static Test.Shared.S3LiteTelemetryTests;
@@ -54,7 +55,8 @@ namespace Test.Shared
                     BuildSyntheticMultipartLargeSuite(RequestTransportMode.External),
                     BuildTelemetrySuite(),
                     BuildConnectivitySuite(settings),
-                    BuildObjectLifecycleSuite(settings)
+                    BuildObjectLifecycleSuite(settings),
+                    BuildMultipartLifecycleSuite(settings)
                 };
             }
         }
