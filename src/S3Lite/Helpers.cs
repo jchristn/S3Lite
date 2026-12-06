@@ -1,5 +1,5 @@
-﻿using System;
-using System.Collections.Generic;
+using System;
+using System.Collections.Specialized;
 using System.Text;
 
 namespace S3Lite
@@ -23,5 +23,22 @@ namespace S3Lite
             return sb.ToString();
         }
 
+        /// <summary>
+        /// Read the last-modified timestamp from the x-amz-meta-s3b-last-modified object metadata header, parsed the same way
+        /// as DateTime.Parse.  A missing or malformed value returns false rather than throwing.
+        /// </summary>
+        /// <param name="headers">Response headers.</param>
+        /// <param name="lastModified">Parsed timestamp.</param>
+        /// <returns>True if a timestamp was parsed.</returns>
+        internal static bool TryParseLastModified(NameValueCollection headers, out DateTime lastModified)
+        {
+            lastModified = default(DateTime);
+            if (headers == null) return false;
+
+            string value = headers.Get(Constants.HeaderS3bLastModified);
+            if (String.IsNullOrEmpty(value)) return false;
+
+            return DateTime.TryParse(value, out lastModified);
+        }
     }
 }

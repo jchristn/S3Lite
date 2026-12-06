@@ -11,7 +11,7 @@ namespace Test.Nunit
     /// NUnit host for all shared S3Lite Touchstone suites.
     /// </summary>
     [TestFixture]
-    public sealed class S3LiteNunitFactTests : TouchstoneNunitBase
+    public sealed class S3LiteNunitFactTests : TouchstoneNunitFactBase
     {
         /// <summary>
         /// Shared S3Lite test suites.
@@ -31,7 +31,7 @@ namespace Test.Nunit
         [Test]
         public async Task RunAll()
         {
-            await RunAllAsync().ConfigureAwait(false);
+            await RunAllAsync(TestContext.CurrentContext.CancellationToken).ConfigureAwait(false);
         }
     }
 }

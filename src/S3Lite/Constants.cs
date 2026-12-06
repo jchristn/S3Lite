@@ -13,6 +13,7 @@ namespace S3Lite
         internal static string TimestampFormatCompact = "yyyyMMddTHHmmssZ";
 
         internal static string EmptySha256Hash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+        internal static string UnsignedPayload = "UNSIGNED-PAYLOAD";
 
         internal static string HeaderHost = "host";
         internal static string HeaderAmazonContentSha256 = "x-amz-content-sha256";
@@ -24,6 +25,8 @@ namespace S3Lite
         internal static string HeaderUserAgent = "User-Agent";
         internal static string HeaderUserAgentValue = "S3Lite";
         internal static string HeaderContentMd5 = "Content-Md5";
+        internal static string HeaderETag = "ETag";
+        internal static string HeaderS3bLastModified = "x-amz-meta-s3b-last-modified";
 
         internal static string ContentTypeXml = "application/xml";
 

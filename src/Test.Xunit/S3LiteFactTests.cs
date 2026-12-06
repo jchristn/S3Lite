@@ -4,13 +4,13 @@ namespace Test.Xunit
     using System.Threading.Tasks;
     using Test.Shared;
     using Touchstone.Core;
-    using Touchstone.XunitAdapter;
+    using Touchstone.Xunit2Adapter;
     using Xunit;
 
     /// <summary>
     /// xUnit host for all shared S3Lite Touchstone suites.
     /// </summary>
-    public sealed class S3LiteFactTests : TouchstoneFactBase
+    public sealed class S3LiteFactTests : TouchstoneXunit2FactBase
     {
         /// <summary>
         /// Shared S3Lite test suites.

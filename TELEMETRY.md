@@ -144,12 +144,19 @@ Instrument names are dotted. A Prometheus exporter rewrites them to snake case a
 | `Bucket.WriteAsync` | `CreateBucket` |
 | `Bucket.DeleteAsync` | `DeleteBucket` |
 | `Object.ExistsAsync`, `Object.GetMetadataAsync` | `HeadObject` |
-| `Object.GetAsync` | `GetObject` |
-| `Object.WriteAsync` | `PutObject` |
+| `Object.GetAsync`, `Object.GetStreamAsync`, `Object.GetToStreamAsync` | `GetObject` |
+| `Object.WriteAsync` (`byte[]` and `Stream` overloads) | `PutObject` |
 | `Object.DeleteAsync` | `DeleteObject` |
 | `Object.DeleteMultipleAsync` (both overloads) | `DeleteObjects` |
 
 Argument validation failures (`ArgumentNullException`, `ArgumentOutOfRangeException`, ...) are thrown before the operation starts and are not counted.
+
+### Streaming operations
+
+- **`Object.WriteAsync(Stream)`** records `PutObject` exactly like the `byte[]` overload. The request body size is the `contentLength` you pass; the `send` stage covers streaming the body to the server.
+- **`Object.GetStreamAsync`** starts `GetObject` when the request is sent, and the operation stays in flight (`s3lite.client.active_operations`) until you **dispose** the returned `S3ObjectStream`. The `response` stage spans the time from response headers to disposal, so operation duration includes the time your code spends reading. The outcome is `success` unless a read from the stream fails, in which case it is `error` (or `cancelled`) with the exception type. Disposing early without an error still counts as `success`. The response body size is the `Content-Length` the server reported.
+- **`Object.GetToStreamAsync`** is `GetStreamAsync` plus a copy loop: one `GetObject` operation whose `response` stage covers the copy. A failure writing to your destination stream records outcome `error` with that exception's type (for example `System.IO.IOException`).
+- An undisposed `S3ObjectStream` leaves its operation in flight, which shows up as a permanently raised `active_operations` gauge: a useful signal for leaked streams.
 
 ---
 

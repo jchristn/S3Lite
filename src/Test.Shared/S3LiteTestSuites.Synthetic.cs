@@ -27,7 +27,7 @@ namespace Test.Shared
 
         private static TestSuiteDescriptor BuildSyntheticAnonymousSuite(RequestTransportMode mode)
         {
-            string suiteId = "Synthetic.Anonymous." + ModeId(mode);
+            string suiteId = "Synthetic-Anonymous-" + ModeId(mode);
             string modeLabel = ModeLabel(mode);
 
             return new TestSuiteDescriptor(
@@ -60,7 +60,7 @@ namespace Test.Shared
 
         private static TestSuiteDescriptor BuildSyntheticAuthenticatedSuite(RequestTransportMode mode)
         {
-            string suiteId = "Synthetic.Authenticated." + ModeId(mode);
+            string suiteId = "Synthetic-Authenticated-" + ModeId(mode);
             string modeLabel = ModeLabel(mode);
             List<TestCaseDescriptor> cases = new List<TestCaseDescriptor>
             {
@@ -116,8 +116,8 @@ namespace Test.Shared
             if (authenticated)
             {
                 client
-                    .WithAccessKey("synthetic-access-key")
-                    .WithSecretKey("synthetic-secret-key");
+                    .WithAccessKey(S3LiteSyntheticServer.AccessKey)
+                    .WithSecretKey(S3LiteSyntheticServer.SecretKey);
             }
 
             return client;
@@ -131,6 +131,10 @@ namespace Test.Shared
         {
             await using S3LiteSyntheticServer server = await S3LiteSyntheticServer.StartAsync(cancellationToken).ConfigureAwait(false);
             SeedSyntheticServer(server);
+
+            // Authenticated requests are verified the way S3 verifies them: the server recomputes the SigV4
+            // signature from what it received and checks signed payload hashes against the body.
+            server.ValidateSignatures = authenticated;
 
             HttpClient? httpClient = null;
 

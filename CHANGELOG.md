@@ -1,5 +1,29 @@
 # Changelog
 
+## v1.4.0 - 2026-12-06
+
+Streaming support for large objects ([#1](https://github.com/jchristn/S3Lite/issues/1)). Backward compatible: every existing API keeps its signature and behavior.
+
+- Added `Object.WriteAsync(string bucket, string key, Stream data, long contentLength, ...)`: uploads exactly `contentLength` bytes from the stream's current position without buffering. Works with non-seekable streams, always sends `Content-Length` (never chunked transfer encoding), never closes the caller's stream, and fails with `EndOfStreamException` if the stream ends early. Signed with `UNSIGNED-PAYLOAD` so the stream is read only once
+- Added `Object.GetStreamAsync(...)` returning `S3ObjectStream`, a read-only, forward-only stream over the response body with `Bucket`, `Key`, `ContentLength`, `ContentType`, `ETag`, `LastModified`, `Headers`, and `BytesRead`. Disposing it releases the connection and completes the operation's telemetry
+- Added `Object.GetToStreamAsync(..., Stream destination, ...)`: copies an object into a caller-supplied stream and returns the number of bytes written
+- `S3Client.StreamBufferSize` (previously unused) now sets the buffer size for streaming uploads and downloads
+- `Object.GetMetadataAsync` no longer throws when the `x-amz-meta-s3b-last-modified` header is malformed
+- Telemetry: streamed operations report as `PutObject` / `GetObject`; for `GetStreamAsync` the operation and its `stage:response` span stay open until the stream is disposed (see TELEMETRY.md)
+- Replaced the remaining `var` declarations with explicit types
+- Dependencies: `AWSSignatureGenerator` `1.1.0` -> `1.1.2`, `RestWrapper` `3.3.1` -> `3.3.3`, `PrettyId` `2.0.1` -> `2.0.3`, `System.Diagnostics.DiagnosticSource` (netstandard targets) `10.0.12` -> `11.0.0`
+- Tests:
+  - Migrated to Touchstone 1.x: `Touchstone.Core` / `Touchstone.Cli` / `Touchstone.NunitAdapter` `0.2.0` -> `1.1.0`, and `Touchstone.XunitAdapter` `0.2.0` -> `Touchstone.Xunit2Adapter` `1.1.0` (suite IDs now use `-` instead of `.`, for example `Synthetic-Authenticated-Internal`)
+  - Updated `Microsoft.NET.Test.Sdk` `18.12.0`, `coverlet.collector` `10.1.1`, `NUnit3TestAdapter` `6.4.0`, `xunit.runner.visualstudio` `4.0.2`, `Inputty` `1.0.15`
+  - The synthetic S3 server now verifies every authenticated request's SigV4 signature and signed-payload hash, so all synthetic suites prove the client signs correctly; it also supports `Range` requests, generated large objects, and a hashing upload sink
+  - Added `Synthetic-Streaming` suites (both transport modes) covering seekable and non-seekable uploads, position and length handling, short streams, overload compatibility, ranges, early disposal, destination failures, and 64 MB transfers that assert the object is not buffered in memory
+  - Added guard, internal-surface, and telemetry cases for the new APIs, and streaming cases to the live `ObjectLifecycle` suite
+  - 146 -> 213 test cases; validated against MinIO and Less3
+
+## v1.3.2 - 2026-11-18
+
+- NuGet packaging fixes: Source Link (`PublishRepositoryUrl`, `EmbedUntrackedSources`, `ContinuousIntegrationBuild` on CI)
+
 ## v1.3.1 - 2026-10-03
 
 - Upgraded `RestWrapper` from `3.2.0` to `3.3.1` (repeated response headers such as `Set-Cookie` are preserved as separate values; `Headers[name]` / `Get(name)` still return them comma-joined)

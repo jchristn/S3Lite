@@ -25,7 +25,8 @@ namespace S3Lite
         #region Public-Members
 
         /// <summary>
-        /// Stream buffer size.
+        /// Buffer size, in bytes, used when streaming object data: reading an upload stream passed to
+        /// Object.WriteAsync and copying a download in Object.GetToStreamAsync.  Default is 65536.
         /// </summary>
         public int StreamBufferSize
         {
@@ -598,17 +599,48 @@ namespace S3Lite
         /// <summary>
         /// Construct an authorization header (if credentials are configured) and submit RESTful request to retrieve a response.
         /// When no credentials are configured, the request is sent without signing (anonymous access mode).
+        /// The payload is hashed and included in the SigV4 signature.
         /// </summary>
         /// <param name="req">RestRequest.</param>
         /// <param name="data">Byte array containing data.</param>
         /// <param name="token">Cancellation token.</param>
         /// <param name="operation">Telemetry scope for the calling operation, may be null.</param>
         /// <returns>RestResponse.</returns>
-        internal async Task<RestResponse> BuildRestResponse(RestRequest req, byte[] data = null, CancellationToken token = default, OperationScope operation = null)
+        internal Task<RestResponse> BuildRestResponse(RestRequest req, byte[] data = null, CancellationToken token = default, OperationScope operation = null)
+        {
+            return BuildRestResponseInternal(req, data, null, 0, token, operation);
+        }
+
+        /// <summary>
+        /// Construct an authorization header (if credentials are configured) and submit RESTful request with a streamed body.
+        /// Exactly contentLength bytes are read from the stream, starting at its current position, and sent without buffering.
+        /// The payload is signed as UNSIGNED-PAYLOAD so the stream is read only once.
+        /// </summary>
+        /// <param name="req">RestRequest.</param>
+        /// <param name="data">Readable stream containing the request body.</param>
+        /// <param name="contentLength">Number of bytes to send from the stream.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <param name="operation">Telemetry scope for the calling operation, may be null.</param>
+        /// <returns>RestResponse.</returns>
+        internal Task<RestResponse> BuildRestResponse(RestRequest req, Stream data, long contentLength, CancellationToken token = default, OperationScope operation = null)
+        {
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (contentLength < 0) throw new ArgumentOutOfRangeException(nameof(contentLength));
+            return BuildRestResponseInternal(req, null, data, contentLength, token, operation);
+        }
+
+        private async Task<RestResponse> BuildRestResponseInternal(
+            RestRequest req,
+            byte[] data,
+            Stream stream,
+            long contentLength,
+            CancellationToken token,
+            OperationScope operation)
         {
             string header = _Header + req.Method.ToString() + " " + req.Url + ": ";
             string timestamp = DateTime.UtcNow.ToString(Constants.TimestampFormatCompact);
-            string hash = BytesToHexString(Sha256(data)).ToLower();
+            bool streaming = stream != null;
+            string hash = streaming ? Constants.UnsignedPayload : BytesToHexString(Sha256(data)).ToLower();
 
             Uri uri = new Uri(req.Url);
 
@@ -627,6 +659,9 @@ namespace S3Lite
             if (!req.Headers.AllKeys.Contains(Constants.HeaderAmazonDate))
                 req.Headers.Add(Constants.HeaderAmazonDate, timestamp);
 
+            if (streaming && req.Headers.AllKeys.Contains(Constants.HeaderAmazonContentSha256))
+                req.Headers.Remove(Constants.HeaderAmazonContentSha256);
+
             if (!req.Headers.AllKeys.Contains(Constants.HeaderAmazonContentSha256))
                 req.Headers.Add(Constants.HeaderAmazonContentSha256, hash);
 
@@ -641,17 +676,37 @@ namespace S3Lite
             {
                 try
                 {
-                    V4SignatureResult signature = new V4SignatureResult(
-                        timestamp,
-                        req.Method.ToString().ToUpper(),
-                        req.Url,
-                        AccessKey,
-                        SecretKey,
-                        Region,
-                        "s3",
-                        signingHeaders,
-                        data
-                        );
+                    V4SignatureResult signature;
+
+                    if (streaming)
+                    {
+                        signature = new V4SignatureResult(
+                            timestamp,
+                            req.Method.ToString().ToUpper(),
+                            req.Url,
+                            AccessKey,
+                            SecretKey,
+                            Region,
+                            "s3",
+                            signingHeaders,
+                            null,
+                            V4PayloadHashEnum.Unsigned
+                            );
+                    }
+                    else
+                    {
+                        signature = new V4SignatureResult(
+                            timestamp,
+                            req.Method.ToString().ToUpper(),
+                            req.Url,
+                            AccessKey,
+                            SecretKey,
+                            Region,
+                            "s3",
+                            signingHeaders,
+                            data
+                            );
+                    }
 
                     if (Debug.Signatures)
                         Logger?.Invoke(_Header + Environment.NewLine + signature);
@@ -715,10 +770,23 @@ namespace S3Lite
 
                 try
                 {
-                    if (data == null || data.Length < 1)
-                        resp = await req.SendAsync(token).ConfigureAwait(false);
-                    else
+                    if (streaming && contentLength > 0)
+                    {
+                        req.BufferSize = _StreamBufferSize;
+
+                        using (BoundedReadStream body = new BoundedReadStream(stream, contentLength))
+                        {
+                            resp = await req.SendAsync(contentLength, body, token).ConfigureAwait(false);
+                        }
+                    }
+                    else if (!streaming && data != null && data.Length > 0)
+                    {
                         resp = await req.SendAsync(data, token).ConfigureAwait(false);
+                    }
+                    else
+                    {
+                        resp = await req.SendAsync(token).ConfigureAwait(false);
+                    }
                 }
                 catch (Exception e)
                 {
@@ -733,7 +801,7 @@ namespace S3Lite
             {
                 string requestId = null;
                 try { requestId = resp.Headers?.Get(Constants.HeaderAmazonRequestId); } catch (Exception) { }
-                long? requestBytes = data != null ? (long?)data.Length : 0;
+                long? requestBytes = streaming ? contentLength : (data != null ? (long?)data.Length : 0);
                 long? responseBytes = resp.ContentLength > 0 ? (long?)resp.ContentLength : null;
                 operation.SetResponse(resp.StatusCode, requestId, requestBytes, responseBytes);
             }

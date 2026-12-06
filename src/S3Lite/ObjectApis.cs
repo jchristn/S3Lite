@@ -163,9 +163,9 @@
                                 if (!String.IsNullOrEmpty(etag))
                                     ret.ETag = etag;
 
-                                string lastModified = resp.Headers.Get("x-amz-meta-s3b-last-modified");
-                                if (!String.IsNullOrEmpty(lastModified))
-                                    ret.LastModified = DateTime.Parse(lastModified);
+                                DateTime lastModified;
+                                if (Helpers.TryParseLastModified(resp.Headers, out lastModified))
+                                    ret.LastModified = lastModified;
 
                                 op?.Succeed();
                                 return ret;
@@ -188,7 +188,8 @@
         }
 
         /// <summary>
-        /// Get object.
+        /// Get object.  The entire object is read into memory; for large objects use
+        /// <see cref="GetStreamAsync"/> or <see cref="GetToStreamAsync"/> instead.
         /// </summary>
         /// <param name="bucket">Bucket.</param>
         /// <param name="key">Key.</param>
@@ -263,7 +264,8 @@
         }
 
         /// <summary>
-        /// Write object.
+        /// Write object from a byte array.  For large objects use the <see cref="Stream"/> overload of
+        /// <see cref="WriteAsync(string, string, Stream, long, string, string, NameValueCollection, CancellationToken)"/> instead.
         /// </summary>
         /// <param name="bucket">Bucket.</param>
         /// <param name="key">Key.</param>
@@ -327,6 +329,204 @@
                     op?.Fail(e);
                     throw;
                 }
+            }
+        }
+
+        /// <summary>
+        /// Write object from a stream without buffering it in memory.
+        /// Exactly <paramref name="contentLength"/> bytes are read from <paramref name="data"/>, starting at its current position.
+        /// The stream does not need to be seekable, and it is not closed or disposed.
+        /// The request is signed with UNSIGNED-PAYLOAD so the stream is read only once; use HTTPS to protect the payload in transit.
+        /// A single PUT is limited by S3 to 5 GB.
+        /// </summary>
+        /// <param name="bucket">Bucket.</param>
+        /// <param name="key">Key.</param>
+        /// <param name="data">Readable stream containing the object data.</param>
+        /// <param name="contentLength">Number of bytes to read from the stream and upload.  For a seekable stream positioned at the start, use its Length.</param>
+        /// <param name="contentType">Content type.</param>
+        /// <param name="versionId">Version ID.</param>
+        /// <param name="headers">Additional headers to add to the request.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">bucket, key, or data is null.</exception>
+        /// <exception cref="ArgumentException">data is not readable.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">contentLength is negative.</exception>
+        /// <exception cref="EndOfStreamException">The stream ended before contentLength bytes were read.</exception>
+        public async Task WriteAsync(
+            string bucket,
+            string key,
+            Stream data,
+            long contentLength,
+            string contentType = "application/octet-stream",
+            string versionId = null,
+            NameValueCollection headers = null,
+            CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
+            if (String.IsNullOrEmpty(key)) throw new ArgumentNullException(nameof(key));
+            if (data == null) throw new ArgumentNullException(nameof(data));
+            if (!data.CanRead) throw new ArgumentException("The stream must be readable.", nameof(data));
+            if (contentLength < 0) throw new ArgumentOutOfRangeException(nameof(contentLength));
+
+            string header = _Header + "WriteStream ";
+
+            string url = _Client.BuildUrl(bucket, key, versionId);
+
+            using (OperationScope op = OperationScope.Start(_Client, S3LiteTelemetryNames.OperationPutObject, "PUT", bucket, key))
+            {
+                try
+                {
+                    using (RestRequest req = _Client.BuildRestRequest(HttpMethod.Put, url))
+                    {
+                        _Client.Logger?.Invoke(_Header + "PUT " + url + " (stream, " + contentLength + " bytes)");
+                        req.Headers = headers;
+                        req.ContentType = contentType;
+
+                        using (RestResponse resp = await _Client.BuildRestResponse(req, data, contentLength, token, op).ConfigureAwait(false))
+                        {
+                            if (resp == null)
+                            {
+                                _Client.Logger?.Invoke(header + "no response from " + url);
+                                throw new WebException(Constants.NoRestResponseExceptionMessage + url);
+                            }
+                            else if (resp.StatusCode >= 200 && resp.StatusCode <= 299)
+                            {
+                                _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
+                                op?.Succeed();
+                                return;
+                            }
+                            else
+                            {
+                                _Client.Logger?.Invoke(header + "request failed" + Environment.NewLine + resp.DataAsString);
+                                WebException e = _Client.WebExceptionBuilder(resp.StatusCode, url, null, resp.DataAsString);
+                                throw e;
+                            }
+                        }
+                    }
+                }
+                catch (Exception e)
+                {
+                    op?.Fail(e);
+                    throw;
+                }
+            }
+        }
+
+        /// <summary>
+        /// Get object as a read-only stream that reads directly from the network, without buffering the object in memory.
+        /// The returned stream holds an open HTTP connection: always dispose it when done, even if you did not read to the end.
+        /// Object metadata (content length, content type, ETag, headers) is available on the returned stream.
+        /// </summary>
+        /// <param name="bucket">Bucket.</param>
+        /// <param name="key">Key.</param>
+        /// <param name="versionId">Version ID.</param>
+        /// <param name="headers">Additional headers to add to the request, for example a Range header.</param>
+        /// <param name="token">Cancellation token.  Applies to sending the request and receiving the response headers; pass a token to each read to cancel reads.</param>
+        /// <returns>Object stream.  The caller must dispose it.</returns>
+        public async Task<S3ObjectStream> GetStreamAsync(
+            string bucket,
+            string key,
+            string versionId = null,
+            NameValueCollection headers = null,
+            CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
+            if (String.IsNullOrEmpty(key)) throw new ArgumentNullException(nameof(key));
+
+            string header = _Header + "GetStream ";
+
+            string url = _Client.BuildUrl(bucket, key, versionId);
+
+            OperationScope op = OperationScope.Start(_Client, S3LiteTelemetryNames.OperationGetObject, "GET", bucket, key);
+            RestRequest req = null;
+            RestResponse resp = null;
+
+            try
+            {
+                req = _Client.BuildRestRequest(HttpMethod.Get, url);
+                _Client.Logger?.Invoke(_Header + "GET " + url + " (stream)");
+                req.Headers = headers;
+
+                resp = await _Client.BuildRestResponse(req, null, token, op).ConfigureAwait(false);
+
+                if (resp == null)
+                {
+                    _Client.Logger?.Invoke(header + "no response from " + url);
+                    throw new WebException(Constants.NoRestResponseExceptionMessage + url);
+                }
+                else if (resp.StatusCode >= 200 && resp.StatusCode <= 299)
+                {
+                    _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
+                    op?.Succeed();
+                    StageScope stage = op?.StartStage(S3LiteTelemetryNames.StageResponse);
+                    return new S3ObjectStream(bucket, key, req, resp, op, stage);
+                }
+                else
+                {
+                    string body = resp.DataAsString;
+                    _Client.Logger?.Invoke(header + "request failed" + Environment.NewLine + body);
+                    WebException e = _Client.WebExceptionBuilder(resp.StatusCode, url, null, body);
+                    throw e;
+                }
+            }
+            catch (Exception e)
+            {
+                op?.Fail(e);
+                resp?.Dispose();
+                req?.Dispose();
+                op?.Dispose();
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// Get object and copy it into a caller-supplied stream (for example a FileStream), without buffering the object in memory.
+        /// The destination stream is written from its current position and is not closed or disposed.
+        /// </summary>
+        /// <param name="bucket">Bucket.</param>
+        /// <param name="key">Key.</param>
+        /// <param name="destination">Writable destination stream.</param>
+        /// <param name="versionId">Version ID.</param>
+        /// <param name="headers">Additional headers to add to the request, for example a Range header.</param>
+        /// <param name="token">Cancellation token.</param>
+        /// <returns>Number of bytes written to the destination stream.</returns>
+        /// <exception cref="ArgumentNullException">bucket, key, or destination is null.</exception>
+        /// <exception cref="ArgumentException">destination is not writable.</exception>
+        public async Task<long> GetToStreamAsync(
+            string bucket,
+            string key,
+            Stream destination,
+            string versionId = null,
+            NameValueCollection headers = null,
+            CancellationToken token = default)
+        {
+            if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
+            if (String.IsNullOrEmpty(key)) throw new ArgumentNullException(nameof(key));
+            if (destination == null) throw new ArgumentNullException(nameof(destination));
+            if (!destination.CanWrite) throw new ArgumentException("The destination stream must be writable.", nameof(destination));
+
+            using (S3ObjectStream source = await GetStreamAsync(bucket, key, versionId, headers, token).ConfigureAwait(false))
+            {
+                byte[] buffer = new byte[_Client.StreamBufferSize];
+                long total = 0;
+
+                try
+                {
+                    while (true)
+                    {
+                        int read = await source.ReadAsync(buffer, 0, buffer.Length, token).ConfigureAwait(false);
+                        if (read <= 0) break;
+                        await destination.WriteAsync(buffer, 0, read, token).ConfigureAwait(false);
+                        total += read;
+                    }
+                }
+                catch (Exception e)
+                {
+                    source.Fail(e);
+                    throw;
+                }
+
+                return total;
             }
         }
 

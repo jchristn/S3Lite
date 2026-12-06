@@ -3,6 +3,7 @@ namespace Test.Shared
     using System;
     using System.Collections.Generic;
     using System.Diagnostics;
+    using System.IO;
     using System.Linq;
     using System.Net;
     using System.Net.Sockets;
@@ -36,6 +37,9 @@ namespace Test.Shared
                     new TestCaseDescriptor(suiteId, "BatchDeleteDomainMetrics", "DeleteObjects records per-object deleted/failed counts and batch size", ct => TestTelemetryBatchDeleteAsync(ct)),
                     new TestCaseDescriptor(suiteId, "ListDomainMetrics", "ListObjectsV2 records objects listed and page attributes", ct => TestTelemetryListAsync(ct)),
                     new TestCaseDescriptor(suiteId, "BodySizeMetrics", "Request and response body sizes are recorded in bytes", ct => TestTelemetryBodySizeAsync(ct)),
+                    new TestCaseDescriptor(suiteId, "StreamUploadRecorded", "A streamed PutObject records its span, stages, and request body size from contentLength", ct => TestTelemetryStreamUploadAsync(ct)),
+                    new TestCaseDescriptor(suiteId, "GetStreamCompletesOnDispose", "A GetStreamAsync operation stays in flight until the stream is disposed, then records success and a response stage", ct => TestTelemetryGetStreamCompletesOnDisposeAsync(ct)),
+                    new TestCaseDescriptor(suiteId, "GetStreamErrorClassified", "GetStreamAsync S3 errors and GetToStreamAsync destination failures record outcome error", ct => TestTelemetryGetStreamErrorsAsync(ct)),
                     new TestCaseDescriptor(suiteId, "ActiveOperationsBalanced", "The in-flight operations counter returns to zero", ct => TestTelemetryActiveOperationsBalancedAsync(ct)),
                     new TestCaseDescriptor(suiteId, "ContextPropagation", "W3C traceparent is injected (unsigned) and can be disabled", ct => TestTelemetryContextPropagationAsync(ct)),
                     new TestCaseDescriptor(suiteId, "ObjectKeysOptIn", "Object keys appear on spans only when IncludeObjectKeys is true, and never on metrics", ct => TestTelemetryObjectKeysOptInAsync(ct)),
@@ -583,6 +587,96 @@ namespace Test.Shared
                             AssertFalse(text.Contains(key) || text.Contains(_SyntheticBucketName), "Metric label on " + m.Name + " carries a bucket or key.");
                         }
                     }
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task TestTelemetryStreamUploadAsync(CancellationToken cancellationToken)
+        {
+            await ExecuteWithSyntheticClientAsync(RequestTransportMode.Internal, true, async (server, httpClient, client, ct) =>
+            {
+                using (S3LiteTelemetryCapture capture = new S3LiteTelemetryCapture())
+                {
+                    using (S3LitePatternStream source = new S3LitePatternStream(3000))
+                    {
+                        await client.Object.WriteAsync(_SyntheticBucketName, GenerateObjectKey(), source, 3000, token: ct).ConfigureAwait(false);
+                    }
+
+                    Activity span = capture.Spans(S3LiteTelemetryNames.OperationSpanPrefix + S3LiteTelemetryNames.OperationPutObject).Single();
+                    AssertEqual(ActivityStatusCode.Ok.ToString(), span.Status.ToString(), "span status");
+                    AssertEqual(S3LiteTelemetryNames.OutcomeSuccess, span.GetTagItem(S3LiteTelemetryNames.AttributeOutcome) as string, "span outcome");
+
+                    List<Activity> children = capture.Activities.Where(a => a.ParentSpanId == span.SpanId).ToList();
+                    AssertTrue(children.Any(c => c.DisplayName == "stage:sign"), "stage:sign span");
+                    AssertTrue(children.Any(c => c.DisplayName == "stage:send"), "stage:send span");
+
+                    S3LiteCapturedMeasurement sent = capture.For(S3LiteTelemetryNames.RequestBodySize).Single(m => m.Tag(S3LiteTelemetryNames.AttributeOperation) == S3LiteTelemetryNames.OperationPutObject);
+                    AssertEqual(3000, (int)sent.Value, "request body size");
+
+                    S3LiteCapturedMeasurement count = capture.For(S3LiteTelemetryNames.Operations).Single(m => m.Tag(S3LiteTelemetryNames.AttributeOperation) == S3LiteTelemetryNames.OperationPutObject);
+                    AssertEqual(S3LiteTelemetryNames.OutcomeSuccess, count.Tag(S3LiteTelemetryNames.AttributeOutcome), "metric outcome");
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task TestTelemetryGetStreamCompletesOnDisposeAsync(CancellationToken cancellationToken)
+        {
+            await ExecuteWithSyntheticClientAsync(RequestTransportMode.External, true, async (server, httpClient, client, ct) =>
+            {
+                using (S3LiteTelemetryCapture capture = new S3LiteTelemetryCapture())
+                {
+                    string span = S3LiteTelemetryNames.OperationSpanPrefix + S3LiteTelemetryNames.OperationGetObject;
+                    S3ObjectStream stream = await client.Object.GetStreamAsync(_SyntheticBucketName, _SyntheticHelloKey, token: ct).ConfigureAwait(false);
+
+                    // While the caller holds the stream, the operation is still in flight.
+                    AssertEqual(0, capture.Spans(span).Count, "completed GetObject spans before disposal");
+                    AssertEqual(0, capture.For(S3LiteTelemetryNames.Operations).Count(m => m.Tag(S3LiteTelemetryNames.AttributeOperation) == S3LiteTelemetryNames.OperationGetObject), "GetObject operations before disposal");
+                    AssertEqual(1, (int)capture.For(S3LiteTelemetryNames.ActiveOperations).Sum(m => m.Value), "in-flight operations before disposal");
+
+                    using (StreamReader reader = new StreamReader(stream))
+                    {
+                        AssertEqual(_SyntheticHelloContent, await reader.ReadToEndAsync().ConfigureAwait(false), "content");
+                    }
+
+                    Activity operation = capture.Spans(span).Single();
+                    AssertEqual(ActivityStatusCode.Ok.ToString(), operation.Status.ToString(), "span status");
+                    AssertEqual(S3LiteTelemetryNames.OutcomeSuccess, operation.GetTagItem(S3LiteTelemetryNames.AttributeOutcome) as string, "span outcome");
+
+                    List<Activity> children = capture.Activities.Where(a => a.ParentSpanId == operation.SpanId).ToList();
+                    AssertTrue(children.Any(c => c.DisplayName == "stage:sign"), "stage:sign span");
+                    AssertTrue(children.Any(c => c.DisplayName == "stage:send"), "stage:send span");
+                    AssertTrue(children.Any(c => c.DisplayName == "stage:response"), "stage:response span covering the body read");
+
+                    S3LiteCapturedMeasurement received = capture.For(S3LiteTelemetryNames.ResponseBodySize).Single(m => m.Tag(S3LiteTelemetryNames.AttributeOperation) == S3LiteTelemetryNames.OperationGetObject);
+                    AssertEqual(GetBytes(_SyntheticHelloContent).Length, (int)received.Value, "response body size");
+
+                    S3LiteCapturedMeasurement count = capture.For(S3LiteTelemetryNames.Operations).Single(m => m.Tag(S3LiteTelemetryNames.AttributeOperation) == S3LiteTelemetryNames.OperationGetObject);
+                    AssertEqual(S3LiteTelemetryNames.OutcomeSuccess, count.Tag(S3LiteTelemetryNames.AttributeOutcome), "metric outcome");
+                    AssertEqual(0, (int)capture.For(S3LiteTelemetryNames.ActiveOperations).Sum(m => m.Value), "in-flight operations after disposal");
+                }
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static async Task TestTelemetryGetStreamErrorsAsync(CancellationToken cancellationToken)
+        {
+            await ExecuteWithSyntheticClientAsync(RequestTransportMode.Internal, true, async (server, httpClient, client, ct) =>
+            {
+                using (S3LiteTelemetryCapture capture = new S3LiteTelemetryCapture())
+                {
+                    await AssertThrowsAsync<WebException>(() => client.Object.GetStreamAsync(_SyntheticBucketName, _SyntheticMissingObjectKey, token: ct)).ConfigureAwait(false);
+                    AssertErrorRecorded(capture, S3LiteTelemetryNames.OperationGetObject, ErrorCode.NoSuchKey.ToString());
+                    AssertEqual(0, (int)capture.For(S3LiteTelemetryNames.ActiveOperations).Sum(m => m.Value), "in-flight operations after an S3 error");
+                }
+
+                using (S3LiteTelemetryCapture capture = new S3LiteTelemetryCapture())
+                {
+                    using (S3LiteFailingWriteStream destination = new S3LiteFailingWriteStream())
+                    {
+                        await AssertThrowsAsync<IOException>(() => client.Object.GetToStreamAsync(_SyntheticBucketName, _SyntheticHelloKey, destination, token: ct)).ConfigureAwait(false);
+                    }
+
+                    AssertErrorRecorded(capture, S3LiteTelemetryNames.OperationGetObject, typeof(IOException).FullName!);
+                    AssertEqual(0, (int)capture.For(S3LiteTelemetryNames.ActiveOperations).Sum(m => m.Value), "in-flight operations after a destination failure");
                 }
             }, cancellationToken).ConfigureAwait(false);
         }

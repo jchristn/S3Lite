@@ -42,9 +42,12 @@ namespace Test.Automated
 
             PrintConfiguration(settings, resultsPath);
 
+            ConsoleRunnerOptions options = new ConsoleRunnerOptions();
+            options.JsonResultsPath = resultsPath;
+
             return await ConsoleRunner.RunAsync(
                 S3LiteTestSuites.All,
-                resultsPath: resultsPath).ConfigureAwait(false);
+                options).ConfigureAwait(false);
         }
 
         private static bool ParseArguments(string[] args, S3LiteTestSettings settings, out string? resultsPath)

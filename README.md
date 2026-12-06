@@ -16,8 +16,19 @@ S3Lite keeps the surface area small while still covering the core bucket and obj
 - Anonymous access support for public buckets
 - Caller-supplied `HttpClient` support for DI, proxying, custom handlers, and connection reuse
 - Reverse-proxy / gateway routing that keeps the SigV4 signature bound to the upstream endpoint (useful for non-standard corporate reverse proxy configurations)
+- Streaming uploads and downloads for large objects, without buffering the object in memory
 - Built-in metrics and traces (BCL `Meter` / `ActivitySource` named `S3Lite`) for Prometheus, Tempo, Grafana, or any OTLP backend, with no exporter dependency
 - Multi-targeted package: `netstandard2.0`, `netstandard2.1`, `net8.0`, and `net10.0`
+
+## New in v1.4.0
+
+- Added streaming object APIs so large objects never have to fit in memory:
+  - `Object.WriteAsync(bucket, key, Stream data, long contentLength, ...)` uploads from any readable stream (seekable or not)
+  - `Object.GetStreamAsync(...)` returns an `S3ObjectStream` that reads the object directly from the network
+  - `Object.GetToStreamAsync(..., Stream destination, ...)` copies an object into a stream such as a `FileStream`
+- The existing `byte[]` APIs are unchanged; this is a backward-compatible, additive release
+- Updated `AWSSignatureGenerator` to `1.1.2`, `RestWrapper` to `3.3.3`, `PrettyId` to `2.0.3`, and `System.Diagnostics.DiagnosticSource` to `11.0.0`
+- See [Streaming Large Objects](#streaming-large-objects) and [CHANGELOG.md](CHANGELOG.md)
 
 ## New in v1.3.1
 
@@ -272,6 +283,11 @@ ObjectMetadata metadata = await s3.Object.GetMetadataAsync("my-bucket", "notes/h
 
 byte[] data = await s3.Object.GetAsync("my-bucket", "notes/hello.txt");
 
+// Streaming variants for large objects (see Streaming Large Objects)
+await s3.Object.WriteAsync("my-bucket", "notes/big.bin", sourceStream, sourceStream.Length);
+using (S3ObjectStream stream = await s3.Object.GetStreamAsync("my-bucket", "notes/big.bin")) { /* read */ }
+long copied = await s3.Object.GetToStreamAsync("my-bucket", "notes/big.bin", destinationStream);
+
 await s3.Object.DeleteAsync("my-bucket", "notes/hello.txt");
 
 // Batch delete (S3 delete-multiple). Returns per-object results; the call itself
@@ -288,6 +304,62 @@ DeleteResult quietResult = await s3.Object.DeleteMultipleAsync(
     "my-bucket",
     new[] { new ObjectIdentifier("notes/hello.txt"), new ObjectIdentifier("notes/world.txt", "versionId") },
     quiet: true);
+```
+
+## Streaming Large Objects
+
+`Object.GetAsync` and the `byte[]` overload of `Object.WriteAsync` hold the whole object in memory, which is fine for small objects. For large objects, use the streaming APIs: data flows between the network and your stream in `StreamBufferSize` chunks (64 KB by default), so memory use stays flat regardless of object size.
+
+### Upload from a Stream
+
+```csharp
+using (FileStream file = File.OpenRead("backup.tar.gz"))
+{
+    await s3.Object.WriteAsync("my-bucket", "backups/backup.tar.gz", file, file.Length, "application/gzip");
+}
+```
+
+- Exactly `contentLength` bytes are read, starting at the stream's **current position**. The stream does not need to be seekable (network streams, pipes, and compression streams all work), and it may be longer than `contentLength`.
+- S3Lite never closes or disposes your stream.
+- If the stream ends before `contentLength` bytes are read, the upload fails with an `EndOfStreamException` (possibly wrapped in an `HttpRequestException`) and no object is created.
+- Streamed uploads are signed with `UNSIGNED-PAYLOAD` (as the AWS SDKs do), so the stream is read only once. The request headers are still signed; use HTTPS to protect the payload in transit.
+- S3 limits a single PUT to 5 GB.
+
+### Download as a Stream
+
+```csharp
+using (S3ObjectStream stream = await s3.Object.GetStreamAsync("my-bucket", "videos/intro.mp4"))
+{
+    Console.WriteLine(stream.ContentLength + " bytes, " + stream.ContentType + ", ETag " + stream.ETag);
+    await stream.CopyToAsync(responseBody);
+}
+```
+
+`S3ObjectStream` is a read-only, forward-only `Stream` that reads directly from the HTTP response. It exposes `Bucket`, `Key`, `ContentLength`, `ContentType`, `ETag`, `LastModified`, `Headers`, and `BytesRead`. It holds an open connection, so **always dispose it**, even if you stop reading early.
+
+### Download into a Stream
+
+```csharp
+using (FileStream file = File.Create("intro.mp4"))
+{
+    long bytes = await s3.Object.GetToStreamAsync("my-bucket", "videos/intro.mp4", file);
+}
+```
+
+The destination is written from its current position and left open.
+
+### Range Requests
+
+All read APIs accept additional request headers, so you can fetch part of an object:
+
+```csharp
+NameValueCollection headers = new NameValueCollection();
+headers.Add("Range", "bytes=0-1048575");
+
+using (S3ObjectStream firstMegabyte = await s3.Object.GetStreamAsync("my-bucket", "videos/intro.mp4", headers: headers))
+{
+    // ...
+}
 ```
 
 ## Endpoint Guidance
@@ -316,6 +388,7 @@ For S3-compatible platforms such as Less3, MinIO, or LocalStack, point `Hostname
 | `SignatureVersion` | Signature version used by the client |
 | `HttpClient` | Optional caller-supplied `HttpClient` instance |
 | `Gateway` | Optional `GatewayConfig` for reverse-proxy / gateway routing while signing for the upstream `Hostname` |
+| `StreamBufferSize` | Buffer size in bytes for streaming uploads and downloads (default 65536) |
 | `Logger` | Optional request logger callback |
 | `Telemetry` | `TelemetrySettings` for metrics, traces, and context propagation (see [TELEMETRY.md](TELEMETRY.md)) |
 
@@ -331,12 +404,24 @@ S3Lite throws `WebException` for failed requests and includes useful context in 
 
 ## Automated Testing
 
-The repository now uses Touchstone so the same shared descriptors can run through multiple hosts:
+The repository uses Touchstone 1.x so the same shared descriptors can run through multiple hosts:
 
 - `src/Test.Shared`: shared Touchstone descriptors and test configuration
 - `src/Test.Automated`: console runner using `Touchstone.Cli`
-- `src/Test.Xunit`: xUnit adapter host
+- `src/Test.Xunit`: xUnit v2 adapter host (`Touchstone.Xunit2Adapter`)
 - `src/Test.Nunit`: NUnit adapter host
+
+The synthetic suites run against an in-process S3 server with no external dependencies. When credentials are configured, that server verifies every request's SigV4 signature and, for signed payloads, the body hash, the same way S3 does. The streaming suites also confirm that 64 MB transfers complete without buffering the object in memory.
+
+The live suites (`Connectivity` and `ObjectLifecycle`) run when a bucket is configured. v1.4.0 was validated against MinIO and Less3 (with signature validation enabled), for example:
+
+```bash
+# MinIO
+dotnet run --framework net10.0 --project src/Test.Automated -- -e 127.0.0.1 -p 9000 -r us-east-1 --http --path-style -a ACCESS_KEY -s SECRET_KEY -b my-bucket
+
+# Less3
+dotnet run --framework net10.0 --project src/Test.Automated -- -e 127.0.0.1 -p 8000 -r us-west-1 --http --path-style -a default -s default -b default
+```
 
 ### Run the Console Runner
 

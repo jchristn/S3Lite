@@ -31,6 +31,7 @@ namespace Test.Shared
                     new TestCaseDescriptor(suiteId, "ApiConstructorsRejectNull", "API helper constructors reject null S3Client instances", ct => TestApiConstructorsRejectNullAsync()),
                     new TestCaseDescriptor(suiteId, "BucketGuardClauses", "Bucket APIs reject invalid arguments before issuing requests", ct => TestBucketGuardClausesAsync()),
                     new TestCaseDescriptor(suiteId, "ObjectGuardClauses", "Object APIs reject invalid arguments before issuing requests", ct => TestObjectGuardClausesAsync()),
+                    new TestCaseDescriptor(suiteId, "ObjectStreamGuardClauses", "Object stream APIs reject invalid arguments before issuing requests or reading the caller's stream", ct => TestObjectStreamGuardClausesAsync()),
                     new TestCaseDescriptor(suiteId, "ObjectDeleteMultipleGuardClauses", "Object.DeleteMultipleAsync rejects invalid arguments before issuing requests", ct => TestObjectDeleteMultipleGuardClausesAsync()),
                     new TestCaseDescriptor(suiteId, "ObjectIdentifierGuardClauses", "ObjectIdentifier rejects a null or empty key", ct => TestObjectIdentifierGuardClausesAsync()),
                     new TestCaseDescriptor(suiteId, "GatewayConfigPortGuard", "GatewayConfig.Port rejects out-of-range values and accepts boundaries", ct => TestGatewayConfigPortGuardAsync()),
@@ -55,7 +56,11 @@ namespace Test.Shared
                     new TestCaseDescriptor(suiteId, "Sha256StreamMatchesByteArray", "Sha256(Stream) matches Sha256(byte[])", ct => TestSha256StreamMatchesByteArrayAsync()),
                     new TestCaseDescriptor(suiteId, "WebExceptionBuilderParsesError", "WebExceptionBuilder copies S3 XML error metadata", ct => TestWebExceptionBuilderParsesErrorAsync()),
                     new TestCaseDescriptor(suiteId, "WebExceptionBuilderWithoutStatus", "WebExceptionBuilder throws when status code is unavailable", ct => TestWebExceptionBuilderWithoutStatusAsync()),
-                    new TestCaseDescriptor(suiteId, "CombineGatewayPathNormalization", "CombineGatewayPath normalizes prefix and signed-path slashes", ct => TestCombineGatewayPathNormalizationAsync())
+                    new TestCaseDescriptor(suiteId, "CombineGatewayPathNormalization", "CombineGatewayPath normalizes prefix and signed-path slashes", ct => TestCombineGatewayPathNormalizationAsync()),
+                    new TestCaseDescriptor(suiteId, "BoundedReadStreamBehavior", "BoundedReadStream exposes exactly contentLength bytes from the current position and never closes the source", ct => TestBoundedReadStreamBehaviorAsync()),
+                    new TestCaseDescriptor(suiteId, "BoundedReadStreamAsyncReads", "BoundedReadStream async and Memory reads honor the window and detect short sources", ct => TestBoundedReadStreamAsyncReadsAsync()),
+                    new TestCaseDescriptor(suiteId, "TryParseLastModified", "TryParseLastModified parses the metadata header and tolerates missing or malformed values", ct => TestTryParseLastModifiedAsync()),
+                    new TestCaseDescriptor(suiteId, "BuildRestResponseStreamGuards", "The streaming BuildRestResponse overload rejects a null stream and a negative length", ct => TestBuildRestResponseStreamGuardsAsync())
                 });
         }
 

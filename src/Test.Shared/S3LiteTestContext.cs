@@ -24,6 +24,9 @@ namespace Test.Shared
         private readonly string _BatchObjectKeyOne;
         private readonly string _BatchObjectKeyTwo;
         private readonly string _MissingObjectKey;
+        private readonly string _StreamObjectKey;
+        private readonly string _PatternObjectKey;
+        private readonly string _EmptyStreamObjectKey;
         private readonly string _SmallContent;
         private readonly string _OverwriteContent;
         private readonly string _SpecialContent;
@@ -42,6 +45,9 @@ namespace Test.Shared
             _BatchObjectKeyOne = _ObjectPrefix + "batch-object-1.txt";
             _BatchObjectKeyTwo = _ObjectPrefix + "batch-object-2.txt";
             _MissingObjectKey = _ObjectPrefix + "missing-" + Guid.NewGuid().ToString("N") + ".txt";
+            _StreamObjectKey = _ObjectPrefix + "stream-object.bin";
+            _PatternObjectKey = _ObjectPrefix + "stream-pattern-object.bin";
+            _EmptyStreamObjectKey = _ObjectPrefix + "stream-empty-object.bin";
             _SmallContent = "Hello, S3Lite! This is a test object.";
             _OverwriteContent = "This content has been overwritten.";
             _SpecialContent = "Special character test";
@@ -52,7 +58,10 @@ namespace Test.Shared
                 _EmptyObjectKey,
                 _SpecialObjectKey,
                 _BatchObjectKeyOne,
-                _BatchObjectKeyTwo
+                _BatchObjectKeyTwo,
+                _StreamObjectKey,
+                _PatternObjectKey,
+                _EmptyStreamObjectKey
             };
         }
 
@@ -61,6 +70,41 @@ namespace Test.Shared
             get
             {
                 return _Settings.Bucket ?? String.Empty;
+            }
+        }
+
+        /// <summary>
+        /// Length of the non-seekable pattern object: larger than common 5 MB part sizes and not a multiple of any buffer size.
+        /// </summary>
+        internal long PatternObjectLength
+        {
+            get
+            {
+                return (5L * 1024 * 1024) + 12345;
+            }
+        }
+
+        internal string StreamObjectKey
+        {
+            get
+            {
+                return _StreamObjectKey;
+            }
+        }
+
+        internal string PatternObjectKey
+        {
+            get
+            {
+                return _PatternObjectKey;
+            }
+        }
+
+        internal string EmptyStreamObjectKey
+        {
+            get
+            {
+                return _EmptyStreamObjectKey;
             }
         }
 

@@ -2,7 +2,10 @@ namespace Test.Shared
 {
     using System;
     using System.Collections.Generic;
+    using System.Collections.Specialized;
+    using System.IO;
     using System.Linq;
+    using System.Net;
     using System.Net.Http;
     using System.Text;
     using System.Threading;
@@ -33,6 +36,8 @@ namespace Test.Shared
                     BuildSyntheticAnonymousSuite(RequestTransportMode.External),
                     BuildSyntheticAuthenticatedSuite(RequestTransportMode.Internal),
                     BuildSyntheticAuthenticatedSuite(RequestTransportMode.External),
+                    BuildSyntheticStreamingSuite(RequestTransportMode.Internal),
+                    BuildSyntheticStreamingSuite(RequestTransportMode.External),
                     BuildTelemetrySuite(),
                     BuildConnectivitySuite(settings),
                     BuildObjectLifecycleSuite(settings)
@@ -136,6 +141,13 @@ namespace Test.Shared
                     CreateWriteCaseOrSkip(settings, suiteId, "WriteSpecialCharacterObject", "Object.WriteAsync stores keys with spaces", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteSpecialCharacterObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "ReadSpecialCharacterObject", "Object.GetAsync reads keys with spaces", bucketRequiredReason, writeTestsSkippedReason, ct => TestReadSpecialCharacterObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "ListByPrefix", "Bucket.ListAsync filters by the suite prefix", bucketRequiredReason, writeTestsSkippedReason, ct => TestListByPrefixAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "WriteStreamObject", "Object.WriteAsync(Stream) uploads a seekable 1 MB stream", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteStreamObjectAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "ReadStreamObject", "Object.GetStreamAsync reads the streamed 1 MB object", bucketRequiredReason, writeTestsSkippedReason, ct => TestReadStreamObjectAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "WriteNonSeekableStreamObject", "Object.WriteAsync(Stream) uploads a non-seekable stream of just over 5 MB", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteNonSeekableStreamObjectAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "ReadNonSeekableStreamObjectToStream", "Object.GetToStreamAsync downloads the non-seekable upload intact", bucketRequiredReason, writeTestsSkippedReason, ct => TestReadPatternObjectToStreamAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "ReadStreamRange", "Object.GetStreamAsync honors a Range header", bucketRequiredReason, writeTestsSkippedReason, ct => TestReadStreamRangeAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "WriteEmptyStreamObject", "Object.WriteAsync(Stream) with contentLength 0 writes an empty object", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteEmptyStreamObjectAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "GetStreamMissingObject", "Object.GetStreamAsync reports 404 for a missing key", bucketRequiredReason, writeTestsSkippedReason, ct => TestGetStreamMissingObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "WriteBatchObjects", "Object.WriteAsync stores the batch-delete fixtures", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteBatchObjectsAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "DeleteMultipleObjects", "Object.DeleteMultipleAsync removes several objects in one request", bucketRequiredReason, writeTestsSkippedReason, ct => TestDeleteMultipleObjectsAsync(context, ct)),
                     settings.HasBucket && !settings.SkipWriteTests && !settings.SkipCleanup
@@ -173,7 +185,6 @@ namespace Test.Shared
                 caseId,
                 displayName,
                 _ => Task.CompletedTask,
-                skip: true,
                 skipReason: skipReason);
         }
 
@@ -461,6 +472,106 @@ namespace Test.Shared
                 bool exists = await client.Object.ExistsAsync(context.BucketName, key, token: cancellationToken).ConfigureAwait(false);
                 Require(!exists, "Cleanup did not remove object '" + key + "'.");
             }
+        }
+
+        private static async Task TestWriteStreamObjectAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+
+            using (MemoryStream source = new MemoryStream(context.LargeContent))
+            {
+                await client.Object.WriteAsync(context.BucketName, context.StreamObjectKey, source, source.Length, "application/octet-stream", token: cancellationToken).ConfigureAwait(false);
+                Require(source.CanRead, "WriteAsync(Stream) must not dispose the caller's stream.");
+            }
+
+            ObjectMetadata metadata = await client.Object.GetMetadataAsync(context.BucketName, context.StreamObjectKey, token: cancellationToken).ConfigureAwait(false);
+            Require(metadata.Size == context.LargeContent.Length, "Streamed object size " + metadata.Size.ToString() + " did not match " + context.LargeContent.Length.ToString() + ".");
+        }
+
+        private static async Task TestReadStreamObjectAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+
+            using (S3ObjectStream stream = await client.Object.GetStreamAsync(context.BucketName, context.StreamObjectKey, token: cancellationToken).ConfigureAwait(false))
+            using (MemoryStream copy = new MemoryStream())
+            {
+                Require(stream.ContentLength == context.LargeContent.Length, "GetStreamAsync reported content length " + stream.ContentLength + ".");
+                await stream.CopyToAsync(copy, 65536, cancellationToken).ConfigureAwait(false);
+                Require(copy.ToArray().SequenceEqual(context.LargeContent), "Streamed object bytes did not match the original payload.");
+                Require(stream.BytesRead == context.LargeContent.Length, "BytesRead was " + stream.BytesRead.ToString() + ".");
+            }
+        }
+
+        private static async Task TestWriteNonSeekableStreamObjectAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+
+            using (S3LitePatternStream source = new S3LitePatternStream(context.PatternObjectLength))
+            {
+                await client.Object.WriteAsync(context.BucketName, context.PatternObjectKey, source, context.PatternObjectLength, token: cancellationToken).ConfigureAwait(false);
+            }
+        }
+
+        private static async Task TestReadPatternObjectToStreamAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+
+            using (S3LiteHashingWriteStream destination = new S3LiteHashingWriteStream())
+            {
+                long written = await client.Object.GetToStreamAsync(context.BucketName, context.PatternObjectKey, destination, token: cancellationToken).ConfigureAwait(false);
+                Require(written == context.PatternObjectLength, "GetToStreamAsync wrote " + written.ToString() + " bytes instead of " + context.PatternObjectLength.ToString() + ".");
+                Require(destination.Sha256 == PatternSha256(context.PatternObjectLength), "Downloaded pattern object hash did not match the uploaded content.");
+            }
+        }
+
+        private static async Task TestReadStreamRangeAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+            NameValueCollection headers = new NameValueCollection(StringComparer.InvariantCultureIgnoreCase);
+            headers.Add("Range", "bytes=1048576-1048675");
+
+            using (S3ObjectStream stream = await client.Object.GetStreamAsync(context.BucketName, context.PatternObjectKey, headers: headers, token: cancellationToken).ConfigureAwait(false))
+            using (MemoryStream copy = new MemoryStream())
+            {
+                await stream.CopyToAsync(copy, 4096, cancellationToken).ConfigureAwait(false);
+
+                byte[] expected = new byte[100];
+                S3LitePatternStream.Fill(expected, 0, expected.Length, 1048576);
+                Require(copy.ToArray().SequenceEqual(expected), "Ranged bytes did not match the expected slice (received " + copy.Length.ToString() + " bytes).");
+            }
+        }
+
+        private static async Task TestWriteEmptyStreamObjectAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+
+            using (MemoryStream source = new MemoryStream())
+            {
+                await client.Object.WriteAsync(context.BucketName, context.EmptyStreamObjectKey, source, 0, token: cancellationToken).ConfigureAwait(false);
+            }
+
+            byte[] data = await client.Object.GetAsync(context.BucketName, context.EmptyStreamObjectKey, token: cancellationToken).ConfigureAwait(false);
+            Require(data.Length == 0, "Expected an empty object but received " + data.Length.ToString() + " bytes.");
+        }
+
+        private static async Task TestGetStreamMissingObjectAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+
+            try
+            {
+                using (S3ObjectStream stream = await client.Object.GetStreamAsync(context.BucketName, context.MissingObjectKey, token: cancellationToken).ConfigureAwait(false))
+                {
+                }
+            }
+            catch (WebException exception)
+            {
+                object? statusCode = exception.Data["StatusCode"];
+                Require(statusCode is int code && code == 404, "Expected a 404 for a missing key but found " + statusCode + ".");
+                return;
+            }
+
+            throw new InvalidOperationException("GetStreamAsync did not throw for a missing key.");
         }
 
         private static void Require(bool condition, string message)

@@ -1009,6 +1009,100 @@
             Outposts.
             </summary>
         </member>
+        <member name="T:S3Lite.BoundedReadStream">
+            <summary>
+            Read-only view over a caller-supplied stream that exposes exactly a fixed number of bytes, starting at the
+            stream's current position.  Used for streaming uploads so the HTTP layer always sends a Content-Length
+            equal to the requested length (S3 rejects chunked transfer encoding for PUT object), even when the source
+            stream is not seekable or is longer than the requested length.
+            The underlying stream is never disposed or closed by this type; the caller retains ownership.
+            </summary>
+        </member>
+        <member name="P:S3Lite.BoundedReadStream.CanRead">
+            <summary>
+            Always true.
+            </summary>
+        </member>
+        <member name="P:S3Lite.BoundedReadStream.CanSeek">
+            <summary>
+            Reported as true so the HTTP layer can compute the content length.  Repositioning to anywhere other
+            than the current position requires the underlying stream to be seekable.
+            </summary>
+        </member>
+        <member name="P:S3Lite.BoundedReadStream.CanWrite">
+            <summary>
+            Always false.
+            </summary>
+        </member>
+        <member name="P:S3Lite.BoundedReadStream.Length">
+            <summary>
+            The number of bytes this stream exposes.
+            </summary>
+        </member>
+        <member name="P:S3Lite.BoundedReadStream.Position">
+            <summary>
+            Position relative to the starting position of the underlying stream.
+            </summary>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.#ctor(System.IO.Stream,System.Int64)">
+            <summary>
+            Instantiate.
+            </summary>
+            <param name="inner">Source stream, read from its current position.</param>
+            <param name="length">Number of bytes to expose.</param>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.Read(System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Read bytes.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="offset">Offset.</param>
+            <param name="count">Count.</param>
+            <returns>Number of bytes read; zero at the end of the exposed range.</returns>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Read bytes asynchronously.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="offset">Offset.</param>
+            <param name="count">Count.</param>
+            <param name="cancellationToken">Cancellation token.</param>
+            <returns>Number of bytes read; zero at the end of the exposed range.</returns>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.Seek(System.Int64,System.IO.SeekOrigin)">
+            <summary>
+            Seek.
+            </summary>
+            <param name="offset">Offset.</param>
+            <param name="origin">Origin.</param>
+            <returns>New position.</returns>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.Flush">
+            <summary>
+            No-op.
+            </summary>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.SetLength(System.Int64)">
+            <summary>
+            Not supported.
+            </summary>
+            <param name="value">Value.</param>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.Write(System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Not supported.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="offset">Offset.</param>
+            <param name="count">Count.</param>
+        </member>
+        <member name="M:S3Lite.BoundedReadStream.Dispose(System.Boolean)">
+            <summary>
+            Dispose.  The underlying stream is left open.
+            </summary>
+            <param name="disposing">Disposing.</param>
+        </member>
         <member name="T:S3Lite.BucketApis">
             <summary>
             Amazon S3 bucket APIs.
@@ -1153,6 +1247,15 @@
             Instantiate.
             </summary>
         </member>
+        <member name="M:S3Lite.Helpers.TryParseLastModified(System.Collections.Specialized.NameValueCollection,System.DateTime@)">
+            <summary>
+            Read the last-modified timestamp from the x-amz-meta-s3b-last-modified object metadata header, parsed the same way
+            as DateTime.Parse.  A missing or malformed value returns false rather than throwing.
+            </summary>
+            <param name="headers">Response headers.</param>
+            <param name="lastModified">Parsed timestamp.</param>
+            <returns>True if a timestamp was parsed.</returns>
+        </member>
         <member name="T:S3Lite.ObjectApis">
             <summary>
             Amazon S3 object APIs.
@@ -1187,7 +1290,8 @@
         </member>
         <member name="M:S3Lite.ObjectApis.GetAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
-            Get object.
+            Get object.  The entire object is read into memory; for large objects use
+            <see cref="M:S3Lite.ObjectApis.GetStreamAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)"/> or <see cref="M:S3Lite.ObjectApis.GetToStreamAsync(System.String,System.String,System.IO.Stream,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)"/> instead.
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
@@ -1198,7 +1302,8 @@
         </member>
         <member name="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.Byte[],System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
-            Write object.
+            Write object from a byte array.  For large objects use the <see cref="T:System.IO.Stream"/> overload of
+            <see cref="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.IO.Stream,System.Int64,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)"/> instead.
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
@@ -1208,6 +1313,56 @@
             <param name="headers">Additional headers to add to the request.</param>
             <param name="token">Cancellation token.</param>
             <returns>Task.</returns>
+        </member>
+        <member name="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.IO.Stream,System.Int64,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
+            <summary>
+            Write object from a stream without buffering it in memory.
+            Exactly <paramref name="contentLength"/> bytes are read from <paramref name="data"/>, starting at its current position.
+            The stream does not need to be seekable, and it is not closed or disposed.
+            The request is signed with UNSIGNED-PAYLOAD so the stream is read only once; use HTTPS to protect the payload in transit.
+            A single PUT is limited by S3 to 5 GB.
+            </summary>
+            <param name="bucket">Bucket.</param>
+            <param name="key">Key.</param>
+            <param name="data">Readable stream containing the object data.</param>
+            <param name="contentLength">Number of bytes to read from the stream and upload.  For a seekable stream positioned at the start, use its Length.</param>
+            <param name="contentType">Content type.</param>
+            <param name="versionId">Version ID.</param>
+            <param name="headers">Additional headers to add to the request.</param>
+            <param name="token">Cancellation token.</param>
+            <returns>Task.</returns>
+            <exception cref="T:System.ArgumentNullException">bucket, key, or data is null.</exception>
+            <exception cref="T:System.ArgumentException">data is not readable.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException">contentLength is negative.</exception>
+            <exception cref="T:System.IO.EndOfStreamException">The stream ended before contentLength bytes were read.</exception>
+        </member>
+        <member name="M:S3Lite.ObjectApis.GetStreamAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
+            <summary>
+            Get object as a read-only stream that reads directly from the network, without buffering the object in memory.
+            The returned stream holds an open HTTP connection: always dispose it when done, even if you did not read to the end.
+            Object metadata (content length, content type, ETag, headers) is available on the returned stream.
+            </summary>
+            <param name="bucket">Bucket.</param>
+            <param name="key">Key.</param>
+            <param name="versionId">Version ID.</param>
+            <param name="headers">Additional headers to add to the request, for example a Range header.</param>
+            <param name="token">Cancellation token.  Applies to sending the request and receiving the response headers; pass a token to each read to cancel reads.</param>
+            <returns>Object stream.  The caller must dispose it.</returns>
+        </member>
+        <member name="M:S3Lite.ObjectApis.GetToStreamAsync(System.String,System.String,System.IO.Stream,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
+            <summary>
+            Get object and copy it into a caller-supplied stream (for example a FileStream), without buffering the object in memory.
+            The destination stream is written from its current position and is not closed or disposed.
+            </summary>
+            <param name="bucket">Bucket.</param>
+            <param name="key">Key.</param>
+            <param name="destination">Writable destination stream.</param>
+            <param name="versionId">Version ID.</param>
+            <param name="headers">Additional headers to add to the request, for example a Range header.</param>
+            <param name="token">Cancellation token.</param>
+            <returns>Number of bytes written to the destination stream.</returns>
+            <exception cref="T:System.ArgumentNullException">bucket, key, or destination is null.</exception>
+            <exception cref="T:System.ArgumentException">destination is not writable.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.DeleteAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1309,7 +1464,8 @@
         </member>
         <member name="P:S3Lite.S3Client.StreamBufferSize">
             <summary>
-            Stream buffer size.
+            Buffer size, in bytes, used when streaming object data: reading an upload stream passed to
+            Object.WriteAsync and copying a download in Object.GetToStreamAsync.  Default is 65536.
             </summary>
         </member>
         <member name="P:S3Lite.S3Client.Logger">
@@ -1562,9 +1718,23 @@
             <summary>
             Construct an authorization header (if credentials are configured) and submit RESTful request to retrieve a response.
             When no credentials are configured, the request is sent without signing (anonymous access mode).
+            The payload is hashed and included in the SigV4 signature.
             </summary>
             <param name="req">RestRequest.</param>
             <param name="data">Byte array containing data.</param>
+            <param name="token">Cancellation token.</param>
+            <param name="operation">Telemetry scope for the calling operation, may be null.</param>
+            <returns>RestResponse.</returns>
+        </member>
+        <member name="M:S3Lite.S3Client.BuildRestResponse(RestWrapper.RestRequest,System.IO.Stream,System.Int64,System.Threading.CancellationToken,S3Lite.OperationScope)">
+            <summary>
+            Construct an authorization header (if credentials are configured) and submit RESTful request with a streamed body.
+            Exactly contentLength bytes are read from the stream, starting at its current position, and sent without buffering.
+            The payload is signed as UNSIGNED-PAYLOAD so the stream is read only once.
+            </summary>
+            <param name="req">RestRequest.</param>
+            <param name="data">Readable stream containing the request body.</param>
+            <param name="contentLength">Number of bytes to send from the stream.</param>
             <param name="token">Cancellation token.</param>
             <param name="operation">Telemetry scope for the calling operation, may be null.</param>
             <returns>RestResponse.</returns>
@@ -1940,6 +2110,143 @@
             <summary>
             error.type value used for an S3 error code that S3Lite does not recognize (keeps the label bounded).
             </summary>
+        </member>
+        <member name="T:S3Lite.S3ObjectStream">
+            <summary>
+            Read-only, forward-only stream over the body of an S3 object, returned by <see cref="M:S3Lite.ObjectApis.GetStreamAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)"/>.
+            Data is read directly from the network as you consume it; the object is never buffered in memory.
+            The stream holds an open HTTP connection: always dispose it (for example with a using statement) when you are done,
+            even if you did not read to the end.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.Bucket">
+            <summary>
+            Bucket name.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.Key">
+            <summary>
+            Object key.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.ContentLength">
+            <summary>
+            Content length reported by the server, or null if the server did not supply one.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.ContentType">
+            <summary>
+            Content type reported by the server.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.ETag">
+            <summary>
+            ETag reported by the server, or null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.LastModified">
+            <summary>
+            Last-modified timestamp from the x-amz-meta-s3b-last-modified header, or null if not present.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.Headers">
+            <summary>
+            Response headers.  Never null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.BytesRead">
+            <summary>
+            Number of bytes read from the stream so far.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.CanRead">
+            <summary>
+            True until the stream is disposed.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.CanSeek">
+            <summary>
+            Always false.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.CanWrite">
+            <summary>
+            Always false.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.Length">
+            <summary>
+            Content length reported by the server.
+            </summary>
+            <exception cref="T:System.NotSupportedException">The server did not supply a content length.</exception>
+        </member>
+        <member name="P:S3Lite.S3ObjectStream.Position">
+            <summary>
+            Number of bytes read so far.  Setting the position is not supported.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.#ctor(System.String,System.String,RestWrapper.RestRequest,RestWrapper.RestResponse,S3Lite.OperationScope,S3Lite.StageScope)">
+            <summary>
+            Instantiate.  Takes ownership of the request, response, and telemetry scopes, and disposes them when this stream is disposed.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.Read(System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Read bytes from the object.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="offset">Offset.</param>
+            <param name="count">Count.</param>
+            <returns>Number of bytes read; zero at the end of the object.</returns>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.ReadAsync(System.Byte[],System.Int32,System.Int32,System.Threading.CancellationToken)">
+            <summary>
+            Read bytes from the object asynchronously.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="offset">Offset.</param>
+            <param name="count">Count.</param>
+            <param name="cancellationToken">Cancellation token.</param>
+            <returns>Number of bytes read; zero at the end of the object.</returns>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.Flush">
+            <summary>
+            No-op.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.Seek(System.Int64,System.IO.SeekOrigin)">
+            <summary>
+            Not supported.
+            </summary>
+            <param name="offset">Offset.</param>
+            <param name="origin">Origin.</param>
+            <returns>Nothing; always throws.</returns>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.SetLength(System.Int64)">
+            <summary>
+            Not supported.
+            </summary>
+            <param name="value">Value.</param>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.Write(System.Byte[],System.Int32,System.Int32)">
+            <summary>
+            Not supported.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="offset">Offset.</param>
+            <param name="count">Count.</param>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.Dispose(System.Boolean)">
+            <summary>
+            Dispose the stream, releasing the HTTP connection and completing the operation's telemetry.
+            </summary>
+            <param name="disposing">Disposing.</param>
+        </member>
+        <member name="M:S3Lite.S3ObjectStream.Fail(System.Exception)">
+            <summary>
+            Record a failure that happened while consuming the stream (for example writing to a destination).
+            </summary>
+            <param name="e">Exception.</param>
         </member>
         <member name="T:S3Lite.SerializationHelper">
             <summary>

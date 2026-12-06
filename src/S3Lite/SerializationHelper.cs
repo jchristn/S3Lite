@@ -251,17 +251,17 @@ namespace S3Lite
 
             public override void Write(Utf8JsonWriter writer, TExceptionType value, JsonSerializerOptions options)
             {
-                var serializableProperties = value.GetType()
+                IEnumerable<KeyValuePair<string, object>> serializableProperties = value.GetType()
                     .GetProperties()
-                    .Select(uu => new { uu.Name, Value = uu.GetValue(value) })
-                    .Where(uu => uu.Name != nameof(Exception.TargetSite));
+                    .Select(uu => new KeyValuePair<string, object>(uu.Name, uu.GetValue(value)))
+                    .Where(uu => uu.Key != nameof(Exception.TargetSite));
 
                 if (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull)
                 {
                     serializableProperties = serializableProperties.Where(uu => uu.Value != null);
                 }
 
-                var propList = serializableProperties.ToList();
+                List<KeyValuePair<string, object>> propList = serializableProperties.ToList();
 
                 if (propList.Count == 0)
                 {
@@ -271,9 +271,9 @@ namespace S3Lite
 
                 writer.WriteStartObject();
 
-                foreach (var prop in propList)
+                foreach (KeyValuePair<string, object> prop in propList)
                 {
-                    writer.WritePropertyName(prop.Name);
+                    writer.WritePropertyName(prop.Key);
                     JsonSerializer.Serialize(writer, prop.Value, options);
                 }
 
@@ -287,7 +287,7 @@ namespace S3Lite
 
             public override void Write(Utf8JsonWriter writer, NameValueCollection value, JsonSerializerOptions options)
             {
-                var val = value.Keys.Cast<string>()
+                Dictionary<string, string> val = value.Keys.Cast<string>()
                     .ToDictionary(k => k, k => string.Join(", ", value.GetValues(k)));
                 System.Text.Json.JsonSerializer.Serialize(writer, val);
             }
