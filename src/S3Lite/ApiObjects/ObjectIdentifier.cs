@@ -17,14 +17,14 @@ namespace S3Lite.ApiObjects
         /// Object key.  Required.
         /// </summary>
         [XmlElement(ElementName = "Key", IsNullable = true)]
-        public string Key { get; set; } = null;
+        public string? Key { get; set; } = null;
 
         /// <summary>
         /// Version ID of the object to delete.  Optional.
         /// When null or empty, the current version is targeted.
         /// </summary>
         [XmlElement(ElementName = "VersionId", IsNullable = true)]
-        public string VersionId { get; set; } = null;
+        public string? VersionId { get; set; } = null;
 
         #endregion
 
@@ -48,7 +48,7 @@ namespace S3Lite.ApiObjects
         /// <param name="key">Object key.</param>
         /// <param name="versionId">Version ID, or null to target the current version.</param>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="key"/> is null or empty.</exception>
-        public ObjectIdentifier(string key, string versionId = null)
+        public ObjectIdentifier(string key, string? versionId = null)
         {
             if (String.IsNullOrEmpty(key)) throw new ArgumentNullException(nameof(key));
             Key = key;

@@ -11,7 +11,7 @@ namespace S3Lite
     {
         #region Internal-Members
 
-        internal Activity Activity
+        internal Activity? Activity
         {
             get
             {
@@ -26,7 +26,7 @@ namespace S3Lite
         private readonly OperationScope _Parent;
         private readonly string _Stage;
         private readonly long _StartTimestamp;
-        private Activity _Activity = null;
+        private Activity? _Activity = null;
         private string _Outcome = S3LiteTelemetryNames.OutcomeSuccess;
         private bool _Disposed = false;
 

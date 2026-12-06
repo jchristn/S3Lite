@@ -64,6 +64,8 @@ namespace S3Lite
         /// <summary>
         /// Position relative to the starting position of the underlying stream.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set outside the window.</exception>
+        /// <exception cref="NotSupportedException">Thrown when set to a different position on a non-seekable source.</exception>
         public override long Position
         {
             get
@@ -156,6 +158,8 @@ namespace S3Lite
         /// <param name="buffer">Buffer.</param>
         /// <param name="cancellationToken">Cancellation token.</param>
         /// <returns>Number of bytes read; zero at the end of the exposed range.</returns>
+        /// <exception cref="ObjectDisposedException">Thrown when the stream is disposed.</exception>
+        /// <exception cref="EndOfStreamException">Thrown when the source ends before the window is filled.</exception>
         public override async ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
         {
             if (_Disposed) throw new ObjectDisposedException(nameof(BoundedReadStream));
@@ -196,6 +200,7 @@ namespace S3Lite
         /// Not supported.
         /// </summary>
         /// <param name="value">Value.</param>
+        /// <exception cref="NotSupportedException">Always thrown.</exception>
         public override void SetLength(long value)
         {
             throw new NotSupportedException();
@@ -207,6 +212,7 @@ namespace S3Lite
         /// <param name="buffer">Buffer.</param>
         /// <param name="offset">Offset.</param>
         /// <param name="count">Count.</param>
+        /// <exception cref="NotSupportedException">Always thrown.</exception>
         public override void Write(byte[] buffer, int offset, int count)
         {
             throw new NotSupportedException();

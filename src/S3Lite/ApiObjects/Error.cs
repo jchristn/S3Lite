@@ -16,25 +16,25 @@
         /// Object key.
         /// </summary>
         [XmlElement(ElementName = "Key", IsNullable = true)]
-        public string Key { get; set; } = null;
+        public string? Key { get; set; } = null;
 
         /// <summary>
         /// The version identifier for the resource.
         /// </summary>
         [XmlElement(ElementName = "VersionId", IsNullable = true)]
-        public string VersionId { get; set; } = null;
+        public string? VersionId { get; set; } = null;
 
         /// <summary>
         /// Unique identifier for the request.
         /// </summary>
         [XmlElement(ElementName = "RequestId", IsNullable = true)]
-        public string RequestId { get; set; } = null;
+        public string? RequestId { get; set; } = null;
 
         /// <summary>
         /// The resource incident to the request.
         /// </summary>
         [XmlElement(ElementName = "Resource", IsNullable = true)]
-        public string Resource { get; set; } = null;
+        public string? Resource { get; set; } = null;
 
         /// <summary>
         /// Error code.
@@ -422,7 +422,7 @@
         /// <param name="versionId">Version ID.</param>
         /// <param name="requestId">Request ID.</param>
         /// <param name="resource">Resource.</param>
-        public Error(ErrorCode error, string key = null, string versionId = null, string requestId = null, string resource = null)
+        public Error(ErrorCode error, string? key = null, string? versionId = null, string? requestId = null, string? resource = null)
         {
             Code = error;
             Key = key;

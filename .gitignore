@@ -340,3 +340,5 @@ paket-files/
 __pycache__/
 *.pyc
  
+# Generated XML documentation (emitted per target framework into bin/)
+src/S3Lite/S3Lite.xml

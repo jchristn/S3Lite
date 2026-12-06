@@ -1,10 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Xml.Serialization;
-
-namespace S3Lite.ApiObjects
+﻿namespace S3Lite.ApiObjects
 {
+    using System;
+    using System.Collections.Generic;
+    using System.Text;
+    using System.Xml.Serialization;
+
     /// <summary>
     /// Amazon S3 bucket.
     /// </summary>
@@ -19,7 +19,7 @@ namespace S3Lite.ApiObjects
         /// The name of the bucket.
         /// </summary>
         [XmlElement(ElementName = "Name", IsNullable = true)]
-        public string Name { get; set; } = null;
+        public string? Name { get; set; } = null;
 
         /// <summary>
         /// The timestamp from bucket creation.
@@ -48,6 +48,7 @@ namespace S3Lite.ApiObjects
         /// </summary>
         /// <param name="name">Bucket name.</param>
         /// <param name="creation">Creation timestamp.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is null or empty.</exception>
         public Bucket(string name, DateTime creation)
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));

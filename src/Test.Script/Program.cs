@@ -2,9 +2,9 @@
 {
     using System.IO;
     using System.Text;
+    using GetSomeInput;
     using S3Lite;
     using S3Lite.ApiObjects;
-    using GetSomeInput;
 
     public static class TestScript
     {

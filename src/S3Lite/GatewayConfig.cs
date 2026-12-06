@@ -1,7 +1,7 @@
-using System;
-
 namespace S3Lite
 {
+    using System;
+
     /// <summary>
     /// Settings for routing requests through an intermediate reverse proxy / gateway while the SigV4 signature
     /// stays bound to the upstream endpoint described by <see cref="S3Client.Hostname" />.
@@ -31,12 +31,13 @@ namespace S3Lite
         /// and <see cref="Port" />.
         /// When null or empty, no gateway routing is performed and requests go directly to <see cref="S3Client.Hostname" />.
         /// </summary>
-        public string Hostname { get; set; } = null;
+        public string? Hostname { get; set; } = null;
 
         /// <summary>
         /// Gateway port that requests are sent to.
-        /// When 0, the <see cref="S3Client.Port" /> value is used.
+        /// When 0, the <see cref="S3Client.Port" /> value is used.  Default is 0.  Minimum is 0, maximum is 65535.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set below 0 or above 65535.</exception>
         public int Port
         {
             get
@@ -71,7 +72,7 @@ namespace S3Lite
         /// When <see cref="PathRewrite" /> is also set, it takes precedence and this value is ignored.
         /// </para>
         /// </summary>
-        public string BasePath { get; set; } = null;
+        public string? BasePath { get; set; } = null;
 
         /// <summary>
         /// Optional delegate that maps the signed upstream path (for example <c>/bucket/key</c>) to the path the
@@ -86,7 +87,7 @@ namespace S3Lite
         /// When set, this takes precedence over <see cref="BasePath" />. When null, only <see cref="BasePath" />
         /// (if any) is applied.
         /// </summary>
-        public Func<string, string> PathRewrite { get; set; } = null;
+        public Func<string, string>? PathRewrite { get; set; } = null;
 
         #endregion
 

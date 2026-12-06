@@ -49,9 +49,15 @@ namespace S3Lite
         internal static readonly Histogram<long> BatchDeleteSize = Meter.CreateHistogram<long>(
             S3LiteTelemetryNames.BatchDeleteSize, "{object}", "Objects requested per DeleteObjects call.");
 
+        internal static readonly Counter<long> MultipartParts = Meter.CreateCounter<long>(
+            S3LiteTelemetryNames.MultipartParts, "{part}", "Multipart parts uploaded, by outcome.");
+
+        internal static readonly Histogram<long> MultipartPartSize = Meter.CreateHistogram<long>(
+            S3LiteTelemetryNames.MultipartPartSize, "By", "Size of each successfully uploaded multipart part.");
+
         internal static readonly ObservableGauge<int> BuildInfo = Meter.CreateObservableGauge<int>(
             S3LiteTelemetryNames.BuildInfo,
-            () => new Measurement<int>(1, new KeyValuePair<string, object>(S3LiteTelemetryNames.AttributeVersion, Version)),
+            () => new Measurement<int>(1, new KeyValuePair<string, object?>(S3LiteTelemetryNames.AttributeVersion, Version)),
             null,
             "S3Lite build information (always 1).");
 
@@ -82,7 +88,7 @@ namespace S3Lite
         /// <param name="scope">Operation scope, may be null.</param>
         /// <param name="count">Objects returned.</param>
         /// <param name="truncated">True when more pages remain.</param>
-        internal static void RecordListed(OperationScope scope, int count, bool truncated)
+        internal static void RecordListed(OperationScope? scope, int count, bool truncated)
         {
             if (scope == null) return;
 
@@ -98,12 +104,34 @@ namespace S3Lite
         }
 
         /// <summary>
+        /// Record the outcome of one UploadPart call.  Labels are bounded: outcome only.
+        /// </summary>
+        /// <param name="scope">Operation scope, may be null.</param>
+        /// <param name="success">True when the part was uploaded.</param>
+        /// <param name="size">Part size in bytes.</param>
+        internal static void RecordPart(OperationScope? scope, bool success, long size)
+        {
+            if (scope == null || !scope.MetricsEnabled) return;
+
+            try
+            {
+                MultipartParts.Add(1, new KeyValuePair<string, object?>(
+                    S3LiteTelemetryNames.AttributeOutcome,
+                    success ? S3LiteTelemetryNames.OutcomeSuccess : S3LiteTelemetryNames.OutcomeError));
+                if (success) MultipartPartSize.Record(size);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <summary>
         /// Record the per-object results of one DeleteObjects call.
         /// </summary>
         /// <param name="scope">Operation scope, may be null.</param>
         /// <param name="requested">Objects requested.</param>
         /// <param name="result">Delete result, may be null.</param>
-        internal static void RecordBatchDelete(OperationScope scope, int requested, ApiObjects.DeleteResult result)
+        internal static void RecordBatchDelete(OperationScope? scope, int requested, ApiObjects.DeleteResult? result)
         {
             if (scope == null) return;
 
@@ -122,18 +150,18 @@ namespace S3Lite
 
                 if (deleted > 0)
                 {
-                    BatchDeleteObjects.Add(deleted, new KeyValuePair<string, object>(S3LiteTelemetryNames.AttributeOutcome, S3LiteTelemetryNames.OutcomeDeleted));
+                    BatchDeleteObjects.Add(deleted, new KeyValuePair<string, object?>(S3LiteTelemetryNames.AttributeOutcome, S3LiteTelemetryNames.OutcomeDeleted));
                 }
 
-                if (failed > 0)
+                if (failed > 0 && result?.Errors != null)
                 {
                     foreach (ApiObjects.DeleteError error in result.Errors)
                     {
                         string errorType = NormalizeErrorCode(error?.Code) ?? S3LiteTelemetryNames.ErrorTypeOther;
                         BatchDeleteObjects.Add(
                             1,
-                            new KeyValuePair<string, object>(S3LiteTelemetryNames.AttributeOutcome, S3LiteTelemetryNames.OutcomeFailed),
-                            new KeyValuePair<string, object>(S3LiteTelemetryNames.AttributeErrorType, errorType));
+                            new KeyValuePair<string, object?>(S3LiteTelemetryNames.AttributeOutcome, S3LiteTelemetryNames.OutcomeFailed),
+                            new KeyValuePair<string, object?>(S3LiteTelemetryNames.AttributeErrorType, errorType));
                     }
                 }
             }
@@ -147,7 +175,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="code">S3 error code, may be null.</param>
         /// <returns>The recognized code, <see cref="S3LiteTelemetryNames.ErrorTypeOther"/>, or null when no code was supplied.</returns>
-        internal static string NormalizeErrorCode(string code)
+        internal static string? NormalizeErrorCode(string? code)
         {
             if (String.IsNullOrEmpty(code)) return null;
 
@@ -164,7 +192,7 @@ namespace S3Lite
         {
             try
             {
-                Version v = typeof(S3LiteTelemetry).Assembly.GetName().Version;
+                Version? v = typeof(S3LiteTelemetry).Assembly.GetName().Version;
                 return v != null ? v.ToString(3) : "0.0.0";
             }
             catch (Exception)

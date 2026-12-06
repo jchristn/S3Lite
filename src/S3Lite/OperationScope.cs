@@ -54,16 +54,16 @@ namespace S3Lite
         private readonly bool _Metrics;
         private readonly bool _IncludeKeys;
         private readonly long _StartTimestamp;
-        private Activity _Activity = null;
-        private string _Outcome = null;
-        private string _ErrorType = null;
+        private Activity? _Activity = null;
+        private string? _Outcome = null;
+        private string? _ErrorType = null;
         private bool _Disposed = false;
 
         #endregion
 
         #region Constructors-and-Factories
 
-        private OperationScope(S3Client client, string operation, string httpMethod, string bucket, string key, bool metrics, bool traces, bool includeKeys)
+        private OperationScope(S3Client client, string operation, string httpMethod, string? bucket, string? key, bool metrics, bool traces, bool includeKeys)
         {
             _Operation = operation;
             _ServerAddress = client.Hostname;
@@ -107,11 +107,12 @@ namespace S3Lite
         /// <summary>
         /// Start a scope, or return null when telemetry is disabled or nothing is listening.
         /// </summary>
-        internal static OperationScope Start(S3Client client, string operation, string httpMethod, string bucket = null, string key = null)
+        internal static OperationScope? Start(S3Client client, string operation, string httpMethod, string? bucket = null, string? key = null)
         {
             try
             {
-                TelemetrySettings settings = client?.Telemetry;
+                if (client == null) return null;
+                TelemetrySettings settings = client.Telemetry;
                 if (settings == null || !settings.Enable) return null;
 
                 bool metrics = settings.EnableMetrics && S3LiteTelemetry.MetricsObserved;
@@ -130,7 +131,7 @@ namespace S3Lite
 
         #region Internal-Methods
 
-        internal StageScope StartStage(string stage)
+        internal StageScope? StartStage(string stage)
         {
             try
             {
@@ -154,12 +155,12 @@ namespace S3Lite
             }
         }
 
-        internal void SetResponse(int statusCode, string requestId, long? requestBytes, long? responseBytes)
+        internal void SetResponse(int statusCode, string? requestId, long? requestBytes, long? responseBytes)
         {
             try
             {
                 SetTag(S3LiteTelemetryNames.AttributeHttpStatusCode, statusCode);
-                if (!String.IsNullOrEmpty(requestId)) SetTag(S3LiteTelemetryNames.AttributeRequestId, requestId);
+                if (requestId != null && requestId.Length > 0) SetTag(S3LiteTelemetryNames.AttributeRequestId, requestId);
                 if (requestBytes != null) SetTag(S3LiteTelemetryNames.AttributeRequestBodySize, requestBytes.Value);
                 if (responseBytes != null) SetTag(S3LiteTelemetryNames.AttributeResponseBodySize, responseBytes.Value);
 
@@ -208,7 +209,7 @@ namespace S3Lite
                     _Activity.SetStatus(ActivityStatusCode.Error, _ErrorType);
                     if (_Activity.IsAllDataRequested)
                     {
-                        WebException we = e as WebException;
+                        WebException? we = e as WebException;
                         if (we != null && we.Data.Contains("ErrorCode"))
                             _Activity.SetTag(S3LiteTelemetryNames.AttributeS3ErrorCode, Convert.ToString(we.Data["ErrorCode"]));
                         if (we != null && we.Data.Contains("RequestId"))
@@ -292,22 +293,22 @@ namespace S3Lite
 
         private static string ClassifyError(Exception e)
         {
-            WebException we = e as WebException;
+            WebException? we = e as WebException;
             if (we != null)
             {
                 if (we.Data.Contains("ErrorCode"))
                 {
-                    string code = S3LiteTelemetry.NormalizeErrorCode(Convert.ToString(we.Data["ErrorCode"]));
+                    string? code = S3LiteTelemetry.NormalizeErrorCode(Convert.ToString(we.Data["ErrorCode"]));
                     if (code != null && code != S3LiteTelemetryNames.ErrorTypeOther) return code;
                 }
 
                 if (we.Data.Contains("StatusCode") && we.Data["StatusCode"] != null)
-                    return Convert.ToString(we.Data["StatusCode"]);
+                    return Convert.ToString(we.Data["StatusCode"]) ?? S3LiteTelemetryNames.ErrorTypeOther;
 
                 return S3LiteTelemetryNames.ErrorTypeNoResponse;
             }
 
-            return e.GetType().FullName;
+            return e.GetType().FullName ?? S3LiteTelemetryNames.ErrorTypeOther;
         }
 
         #endregion

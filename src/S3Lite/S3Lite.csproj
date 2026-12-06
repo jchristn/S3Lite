@@ -2,9 +2,10 @@
 
 	<PropertyGroup>
 		<TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0</TargetFrameworks>
-		<Version>1.4.0</Version>
+		<Nullable>enable</Nullable>
+		<LangVersion>latest</LangVersion>
+		<Version>1.5.0</Version>
 		<GenerateDocumentationFile>True</GenerateDocumentationFile>
-		<DocumentationFile>S3Lite.xml</DocumentationFile>
 		<Authors>Joel Christner</Authors>
 		<Description>Lightweight Amazon S3 client without the heft and dependency drag of the official library.</Description>
 		<Copyright>(c)2026 Joel Christner</Copyright>
@@ -14,8 +15,8 @@
 		<PackageReadmeFile>README.md</PackageReadmeFile>
 		<RepositoryUrl>https://github.com/jchristn/s3lite</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
-		<PackageTags>aws s3 client storage minio less3 localstack opentelemetry metrics tracing stream streaming</PackageTags>
-		<PackageReleaseNotes>Streaming uploads and downloads for large objects: Object.WriteAsync(Stream), Object.GetStreamAsync, and Object.GetToStreamAsync. Backward compatible. Updated dependencies.</PackageReleaseNotes>
+		<PackageTags>aws s3 client storage minio less3 localstack opentelemetry metrics tracing stream streaming multipart upload</PackageTags>
+		<PackageReleaseNotes>Multipart uploads: S3Client.Multipart.UploadAsync, UploadFileAsync, UploadFromFactoryAsync (optional parallel parts, progress, abort on failure) and the low-level multipart calls. Fixes Content-Type on empty bodies, caller header mutation, and query value encoding. Nullable annotations.</PackageReleaseNotes>
 		<PackageLicenseFile>LICENSE.md</PackageLicenseFile>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -47,12 +48,6 @@
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' Or '$(TargetFramework)' == 'netstandard2.1'">
 		<PackageReference Include="System.Diagnostics.DiagnosticSource" Version="11.0.0" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<None Update="S3Lite.xml">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
 	</ItemGroup>
 
 </Project>

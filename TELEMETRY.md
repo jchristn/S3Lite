@@ -120,6 +120,8 @@ Instrument names are dotted. A Prometheus exporter rewrites them to snake case a
 | `s3lite.client.objects.listed` | Counter | `{object}` | none | `s3lite_client_objects_listed_total` |
 | `s3lite.client.batch_delete.objects` | Counter | `{object}` | `outcome` (`deleted`/`failed`), `error.type`* | `s3lite_client_batch_delete_objects_total` |
 | `s3lite.client.batch_delete.size` | Histogram | `{object}` | none | `s3lite_client_batch_delete_size` |
+| `s3lite.client.multipart.parts` | Counter | `{part}` | `outcome` (`success`/`error`) | `s3lite_client_multipart_parts_total` |
+| `s3lite.client.multipart.part.size` | Histogram | `By` | none | `s3lite_client_multipart_part_size_bytes` |
 | `s3lite.build.info` | Observable gauge | none | `s3lite.version` | `s3lite_build_info` |
 
 \* `error.type` is present only on failures.
@@ -128,10 +130,10 @@ Instrument names are dotted. A Prometheus exporter rewrites them to snake case a
 
 | Label | Values |
 |---|---|
-| `s3.operation` | `ListBuckets`, `HeadBucket`, `ListObjectsV2`, `CreateBucket`, `DeleteBucket`, `HeadObject`, `GetObject`, `PutObject`, `DeleteObject`, `DeleteObjects` |
+| `s3.operation` | `ListBuckets`, `HeadBucket`, `ListObjectsV2`, `CreateBucket`, `DeleteBucket`, `HeadObject`, `GetObject`, `PutObject`, `DeleteObject`, `DeleteObjects`, `CreateMultipartUpload`, `UploadPart`, `CompleteMultipartUpload`, `AbortMultipartUpload`, `ListParts`, `ListMultipartUploads`, `MultipartUpload` |
 | `outcome` | `success`, `not_found` (existence checks that returned 404; not an error), `error`, `cancelled` |
 | `error.type` | A recognized S3 error code (`NoSuchKey`, `NoSuchBucket`, `AccessDenied`, `SlowDown`, ...); an HTTP status code (`404`, `503`) when there was no parseable body (for example HEAD); `no_response`; or an exception type name (`System.Net.Http.HttpRequestException`, `System.Threading.Tasks.TaskCanceledException`). Unrecognized S3 codes in batch-delete results map to `_OTHER`. |
-| `s3lite.stage` | `sign` (SigV4 signing, skipped in anonymous mode), `send` (HTTP round trip to response headers), `response` (reading and deserializing the body; ListBuckets, ListObjectsV2, GetObject, DeleteObjects) |
+| `s3lite.stage` | `sign` (SigV4 signing, skipped in anonymous mode), `send` (HTTP round trip to response headers), `response` (reading and deserializing the body; ListBuckets, ListObjectsV2, GetObject, DeleteObjects, CreateMultipartUpload, CompleteMultipartUpload, ListParts, ListMultipartUploads) |
 | `server.address` / `server.port` | The configured `Hostname` / `Port` (the logical endpoint, not the bucket-prefixed or gateway host) |
 
 ### Public API to operation mapping
@@ -148,6 +150,13 @@ Instrument names are dotted. A Prometheus exporter rewrites them to snake case a
 | `Object.WriteAsync` (`byte[]` and `Stream` overloads) | `PutObject` |
 | `Object.DeleteAsync` | `DeleteObject` |
 | `Object.DeleteMultipleAsync` (both overloads) | `DeleteObjects` |
+| `Multipart.CreateMultipartUploadAsync` | `CreateMultipartUpload` |
+| `Multipart.UploadPartAsync` | `UploadPart` |
+| `Multipart.CompleteMultipartUploadAsync` | `CompleteMultipartUpload` |
+| `Multipart.AbortMultipartUploadAsync` | `AbortMultipartUpload` |
+| `Multipart.ListPartsAsync` | `ListParts` |
+| `Multipart.ListMultipartUploadsAsync` | `ListMultipartUploads` |
+| `Multipart.UploadAsync`, `Multipart.UploadFileAsync`, `Multipart.UploadFromFactoryAsync` | `MultipartUpload` (parent), plus the calls it makes; `PutObject` alone at or below the multipart threshold |
 
 Argument validation failures (`ArgumentNullException`, `ArgumentOutOfRangeException`, ...) are thrown before the operation starts and are not counted.
 
@@ -156,13 +165,24 @@ Argument validation failures (`ArgumentNullException`, `ArgumentOutOfRangeExcept
 - **`Object.WriteAsync(Stream)`** records `PutObject` exactly like the `byte[]` overload. The request body size is the `contentLength` you pass; the `send` stage covers streaming the body to the server.
 - **`Object.GetStreamAsync`** starts `GetObject` when the request is sent, and the operation stays in flight (`s3lite.client.active_operations`) until you **dispose** the returned `S3ObjectStream`. The `response` stage spans the time from response headers to disposal, so operation duration includes the time your code spends reading. The outcome is `success` unless a read from the stream fails, in which case it is `error` (or `cancelled`) with the exception type. Disposing early without an error still counts as `success`. The response body size is the `Content-Length` the server reported.
 - **`Object.GetToStreamAsync`** is `GetStreamAsync` plus a copy loop: one `GetObject` operation whose `response` stage covers the copy. A failure writing to your destination stream records outcome `error` with that exception's type (for example `System.IO.IOException`).
+- **Multipart uploads** (`Multipart.UploadAsync`, `UploadFileAsync`, `UploadFromFactoryAsync`) record a `MultipartUpload` operation that spans the whole upload, with `CreateMultipartUpload`, one `UploadPart` per part, and `CompleteMultipartUpload` (or `AbortMultipartUpload` after a failure) as child operations. Each `UploadPart` also counts in `s3lite.client.multipart.parts` and, on success, records its size in `s3lite.client.multipart.part.size`. A failed upload records the failing part with outcome `error`, then the abort, then `MultipartUpload` with outcome `error`. Objects at or below the threshold are a single `PutObject` with no parent operation.
 - An undisposed `S3ObjectStream` leaves its operation in flight, which shows up as a permanently raised `active_operations` gauge: a useful signal for leaked streams.
 
 ---
 
 ## Spans catalog
 
-One **client** span per operation, with one **internal** child span per stage. When the caller already has an activity (a Watson request span, a pipeline stage, etc.), the S3 span nests under it, giving one trace from the inbound request down to the S3 call.
+One **client** span per operation, with one **internal** child span per stage. A high-level multipart upload adds one `S3 MultipartUpload` span that parents the create, part, and complete (or abort) spans:
+
+```
+S3 MultipartUpload                    client   aws.s3.upload_id, s3lite.multipart.part_count
+  S3 CreateMultipartUpload            client
+  S3 UploadPart                       client   aws.s3.part_number = 1
+  S3 UploadPart                       client   aws.s3.part_number = 2   (concurrent parts overlap)
+  S3 CompleteMultipartUpload          client
+```
+
+For a single operation: When the caller already has an activity (a Watson request span, a pipeline stage, etc.), the S3 span nests under it, giving one trace from the inbound request down to the S3 call.
 
 ```
 GET /documents/{id}                   (Watson server span, if present)
@@ -194,6 +214,10 @@ GET /documents/{id}                   (Watson server span, if present)
 | `s3lite.gateway` | `true` | Routed through `GatewayConfig` |
 | `s3lite.list.count`, `s3lite.list.truncated` | `1000`, `true` | ListObjectsV2 only |
 | `s3lite.delete.requested`, `s3lite.delete.deleted`, `s3lite.delete.failed` | `3`, `2`, `1` | DeleteObjects only |
+| `aws.s3.upload_id` | `2~iCw_lDY8VoNIafAh` | Multipart operations and the `MultipartUpload` span |
+| `aws.s3.part_number` | `3` | UploadPart only |
+| `s3lite.multipart.part_count`, `s3lite.multipart.part_size`, `s3lite.multipart.object_size`, `s3lite.multipart.concurrency` | `13`, `8388608`, `104857600`, `4` | `MultipartUpload` only |
+| `s3lite.multipart.aborted` | `true` | `MultipartUpload` only, after a failure when the abort was attempted |
 | `outcome`, `error.type` | `error`, `NoSuchKey` | Same values as the metrics |
 
 **Status:** `Ok` for `success` and `not_found`; `Error` (description = `error.type`) for `error` and `cancelled`. Failures add an `exception` event with `exception.type` and `exception.stacktrace`, plus `exception.message` only when `IncludeObjectKeys` is true.
@@ -223,7 +247,8 @@ Drop the file into your Grafana dashboards provisioning directory (for example n
 | Overview | Operation rate, error ratio, p95 latency, in-flight operations | Is S3 healthy right now? |
 | Operations | Rate by operation and outcome, errors by `error.type`, p95 by operation, p50/p95/p99 | Which operation is slow or failing, and why? |
 | Stages | p95 per stage, p95 per stage by operation, stage failures | Is the time spent signing, on the wire, or reading the body? |
-| Transfer and Domain | Bytes sent/received, batch-delete objects by outcome, objects listed, versions in use | How much data is moving, and are batch deletes partially failing? |
+| Transfer and Domain | Bytes sent/received, batch-delete objects by outcome, objects listed | How much data is moving, and are batch deletes partially failing? |
+| Multipart Uploads | Uploads by outcome, parts per second by outcome, p95 part size and part duration, versions in use | Are large uploads succeeding, and how fast do parts move? |
 
 Variables: `$server` (filters on `server_address`) and `$operation` (filters on `s3_operation`).
 
@@ -278,6 +303,12 @@ groups:
         labels: { severity: info }
         annotations:
           summary: "DeleteObjects calls from {{ $labels.job }} are leaving objects behind ({{ $labels.error_type }})"
+
+      - alert: S3LiteMultipartUploadsFailing
+        expr: sum by (job, error_type) (increase(s3lite_client_operations_total{s3_operation="MultipartUpload", outcome="error"}[15m])) > 0
+        labels: { severity: warning }
+        annotations:
+          summary: "Multipart uploads from {{ $labels.job }} are failing ({{ $labels.error_type }}); check for uploads left behind if aborts also fail"
 ```
 
 Thresholds are starting points. Tune them to your workload's object sizes and endpoint.
@@ -286,7 +317,7 @@ Thresholds are starting points. Tune them to your workload's object sizes and en
 
 ## Privacy and cardinality
 
-- **Metrics carry only bounded labels.** Operation, outcome, stage, error type, and the configured endpoint. Bucket names, object keys, request IDs, URLs, and version IDs never appear as metric labels. A test (`Telemetry.LabelsAreBounded`) enforces this.
+- **Metrics carry only bounded labels.** Operation, outcome, stage, error type, and the configured endpoint. Bucket names, object keys, request IDs, upload IDs, URLs, and version IDs never appear as metric labels. A test (`Telemetry.LabelsAreBounded`) enforces this.
 - **Spans carry identifiers, not secrets.** Bucket name and request ID are recorded. Object keys and exception messages (which embed URLs) are opt-in via `IncludeObjectKeys`. Access keys, secret keys, signatures, `Authorization` headers, and payloads are never recorded anywhere.
 - **Best-effort.** Every telemetry call is wrapped so that a listener or exporter failure can never change the result of an S3 call.
 - **No in-process quantiles.** Durations are raw histogram measurements. Compute p50/p95/p99 in Prometheus/Grafana.

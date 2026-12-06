@@ -1,32 +1,24 @@
-﻿namespace S3Lite
+namespace S3Lite
 {
     using System;
-    using System.Collections.Generic;
     using System.Collections.Specialized;
-    using System.Linq;
     using System.Net;
     using System.Net.Http;
-    using System.Threading.Tasks;
-    using System.Threading;
-    using RestWrapper;
-    using S3Lite.ApiObjects;
-    using System.Web;
     using System.Text;
-    using System.Runtime.Serialization.Json;
+    using System.Threading;
+    using System.Threading.Tasks;
+    using S3Lite.ApiObjects;
 
     /// <summary>
     /// Amazon S3 bucket APIs.
+    /// Thread safe: methods may be called concurrently.  Caller-supplied header collections are copied and never modified.
     /// </summary>
     public class BucketApis
     {
-        #region Public-Members
-
-        #endregion
-
         #region Private-Members
 
-        private string _Header = "[S3Bucket] ";
-        private S3Client _Client = null;
+        private readonly string _Header = "[S3Bucket] ";
+        private readonly S3Client _Client;
 
         #endregion
 
@@ -35,6 +27,8 @@
         /// <summary>
         /// Instantiate.
         /// </summary>
+        /// <param name="client">S3 client.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="client"/> is null.</exception>
         public BucketApis(S3Client client)
         {
             _Client = client ?? throw new ArgumentNullException(nameof(client));
@@ -45,283 +39,132 @@
         #region Public-Methods
 
         /// <summary>
-        /// List the contents of a bucket.
+        /// Check bucket existence.
         /// </summary>
         /// <param name="bucket">Bucket.</param>
-        /// <param name="headers">Additional headers to add to the request.</param>
+        /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>Boolean indicating existence.</returns>
+        /// <returns>True if the bucket exists, false if the server returned 404.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
+        /// <exception cref="WebException">Thrown when the request fails with a status other than 404, or no response is received.</exception>
+        /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task<bool> ExistsAsync(
             string bucket,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
 
-            string header = _Header + "Exists ";
-
-            string url = _Client.BuildUrl(bucket, null, null);
-
-            using (OperationScope op = OperationScope.Start(_Client, S3LiteTelemetryNames.OperationHeadBucket, "HEAD", bucket, null))
-            {
-                try
-                {
-                    using (RestRequest req = _Client.BuildRestRequest(HttpMethod.Head, url))
-                    {
-                        _Client.Logger?.Invoke(_Header + "GET " + url);
-                        req.Headers = headers;
-
-                        using (RestResponse resp = await _Client.BuildRestResponse(req, null, token, op).ConfigureAwait(false))
-                        {
-                            if (resp == null)
-                            {
-                                _Client.Logger?.Invoke(header + "no response from " + url);
-                                WebException e = _Client.WebExceptionBuilder(null, url, null, null);
-                                throw e;
-                            }
-                            else if (resp.StatusCode >= 200 && resp.StatusCode <= 299)
-                            {
-                                _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
-                                op?.Succeed();
-                                return true;
-                            }
-                            else if (resp.StatusCode == 404)
-                            {
-                                _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
-                                op?.NotFound();
-                                return false;
-                            }
-                            else
-                            {
-                                _Client.Logger?.Invoke(header + "request failed" + Environment.NewLine + resp.DataAsString);
-                                WebException e = _Client.WebExceptionBuilder(resp.StatusCode, url, null, resp.DataAsString);
-                                throw e;
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    op?.Fail(e);
-                    throw;
-                }
-            }
+            S3RequestOptions options = Request(S3LiteTelemetryNames.OperationHeadBucket, HttpMethod.Head, bucket, null, headers, "Exists ");
+            return await _Client.Executor.ExecuteAsync<bool>(options, (resp, op) => true, () => false, token).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// List the contents of a bucket.
+        /// List the contents of a bucket (ListObjectsV2).  Query values are percent-encoded.
         /// </summary>
         /// <param name="bucket">Bucket.</param>
-        /// <param name="prefix">Prefix.</param>
-        /// <param name="marker">Marker.</param>
-        /// <param name="continuationToken">Continuation token.</param>
-        /// <param name="maxKeys">Maximum key count.  Must be greater than zero and less than or equal to 1000.</param>
-        /// <param name="headers">Additional headers to add to the request.</param>
+        /// <param name="prefix">Prefix, or null.</param>
+        /// <param name="marker">Marker (start-after key), or null.</param>
+        /// <param name="continuationToken">Continuation token from a previous truncated result, or null.</param>
+        /// <param name="maxKeys">Maximum key count.  Default 1000, minimum 1, maximum 1000.</param>
+        /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>List bucket result.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxKeys"/> is less than 1 or greater than 1000.</exception>
+        /// <exception cref="WebException">Thrown when the request fails or no response is received.</exception>
+        /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task<ListBucketResult> ListAsync(
             string bucket,
-            string prefix = null,
-            string marker = null,
-            string continuationToken = null,
+            string? prefix = null,
+            string? marker = null,
+            string? continuationToken = null,
             int maxKeys = 1000,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
             if (maxKeys < 1 || maxKeys > 1000) throw new ArgumentOutOfRangeException(nameof(maxKeys));
 
-            string header = _Header + "List ";
+            S3QueryString query = new S3QueryString()
+                .Add(Constants.QueryListType, "2")
+                .Add(Constants.QueryMaxKeys, maxKeys.ToString())
+                .Add(Constants.QueryPrefix, prefix)
+                .Add(Constants.QueryMarker, marker)
+                .Add(Constants.QueryContinuationToken, continuationToken);
 
-            string url = _Client.BuildUrl(bucket, null, null) + "?list-type=2&max-keys=" + maxKeys;
-
-            if (!String.IsNullOrEmpty(prefix)) url += "&prefix=" + prefix;
-            if (!String.IsNullOrEmpty(marker)) url += "&marker=" + marker;
-            if (!String.IsNullOrEmpty(continuationToken)) url += "&continuation-token=" + Helpers.UriEncode(continuationToken);
-
-            using (OperationScope op = OperationScope.Start(_Client, S3LiteTelemetryNames.OperationListObjects, "GET", bucket, null))
-            {
-                try
+            S3RequestOptions options = Request(S3LiteTelemetryNames.OperationListObjects, HttpMethod.Get, bucket, query, headers, "List ");
+            return await _Client.Executor.ExecuteAsync<ListBucketResult>(
+                options,
+                (resp, op) =>
                 {
-                    using (RestRequest req = _Client.BuildRestRequest(HttpMethod.Get, url))
-                    {
-                        _Client.Logger?.Invoke(_Header + "GET " + url);
-                        req.Headers = headers;
-
-                        using (RestResponse resp = await _Client.BuildRestResponse(req, null, token, op).ConfigureAwait(false))
-                        {
-                            if (resp == null)
-                            {
-                                _Client.Logger?.Invoke(header + "no response from " + url);
-                                WebException e = _Client.WebExceptionBuilder(null, url, null, null);
-                                throw e;
-                            }
-                            else if (resp.StatusCode >= 200 && resp.StatusCode <= 299)
-                            {
-                                _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
-                                ListBucketResult result;
-                                using (StageScope stage = op?.StartStage(S3LiteTelemetryNames.StageResponse))
-                                {
-                                    try
-                                    {
-                                        result = _Client.Serializer.DeserializeXml<ListBucketResult>(resp.DataAsString);
-                                    }
-                                    catch (Exception e)
-                                    {
-                                        stage?.Fail(e);
-                                        throw;
-                                    }
-                                }
-                                S3LiteTelemetry.RecordListed(op, result?.Contents != null ? result.Contents.Count : 0, result != null && result.IsTruncated);
-                                op?.Succeed();
-                                return result;
-                            }
-                            else
-                            {
-                                _Client.Logger?.Invoke(header + "request failed" + Environment.NewLine + resp.DataAsString);
-                                WebException e = _Client.WebExceptionBuilder(resp.StatusCode, url, null, resp.DataAsString);
-                                throw e;
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    op?.Fail(e);
-                    throw;
-                }
-            }
+                    ListBucketResult result = S3RequestExecutor.ReadResponse<ListBucketResult>(op, () => _Client.Serializer.DeserializeXml<ListBucketResult>(resp.DataAsString));
+                    S3LiteTelemetry.RecordListed(op, result.Contents != null ? result.Contents.Count : 0, result.IsTruncated);
+                    return result;
+                },
+                null,
+                token).ConfigureAwait(false);
         }
 
         /// <summary>
         /// Create a bucket.
         /// </summary>
         /// <param name="bucket">Bucket.</param>
-        /// <param name="region">Region.</param>
-        /// <param name="headers">Additional headers to add to the request.</param>
+        /// <param name="region">Region, sent as the location constraint.</param>
+        /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="region"/> is null or empty.</exception>
+        /// <exception cref="WebException">Thrown when the request fails or no response is received.</exception>
+        /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task WriteAsync(
             string bucket,
             string region,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
             if (String.IsNullOrEmpty(region)) throw new ArgumentNullException(nameof(region));
 
-            string header = _Header + "Write ";
-
-            string url = _Client.BuildUrl(bucket, null, null);
-
-            byte[] body = Encoding.UTF8.GetBytes(
-                _Client.Serializer.SerializeXml(
-                    new CreateBucketConfiguration { LocationConstraint = region }
-                )
-            );
-
-            using (OperationScope op = OperationScope.Start(_Client, S3LiteTelemetryNames.OperationCreateBucket, "PUT", bucket, null))
-            {
-                try
-                {
-                    using (RestRequest req = _Client.BuildRestRequest(HttpMethod.Put, url))
-                    {
-                        _Client.Logger?.Invoke(_Header + "PUT " + url);
-                        req.Headers = headers;
-                        req.ContentType = Constants.ContentTypeXml;
-
-                        using (RestResponse resp = await _Client.BuildRestResponse(req, body, token, op).ConfigureAwait(false))
-                        {
-                            if (resp == null)
-                            {
-                                _Client.Logger?.Invoke(header + "no response from " + url);
-                                WebException e = _Client.WebExceptionBuilder(null, url, null, null);
-                                throw e;
-                            }
-                            else if (resp.StatusCode >= 200 && resp.StatusCode <= 299)
-                            {
-                                _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
-                                op?.Succeed();
-                                return;
-                            }
-                            else
-                            {
-                                _Client.Logger?.Invoke(header + "request failed" + Environment.NewLine + resp.DataAsString);
-                                WebException e = _Client.WebExceptionBuilder(resp.StatusCode, url, null, resp.DataAsString);
-                                throw e;
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    op?.Fail(e);
-                    throw;
-                }
-            }
+            S3RequestOptions options = Request(S3LiteTelemetryNames.OperationCreateBucket, HttpMethod.Put, bucket, null, headers, "Write ");
+            options.ContentType = Constants.ContentTypeXml;
+            options.Data = Encoding.UTF8.GetBytes(_Client.Serializer.SerializeXml(new CreateBucketConfiguration { LocationConstraint = region }));
+            await _Client.Executor.ExecuteAsync<bool>(options, (resp, op) => true, null, token).ConfigureAwait(false);
         }
 
         /// <summary>
-        /// Delete a bucket.
+        /// Delete a bucket.  The bucket must be empty.
         /// </summary>
         /// <param name="bucket">Bucket.</param>
-        /// <param name="headers">Additional headers to add to the request.</param>
+        /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <returns>List bucket result.</returns>
+        /// <returns>Task.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
+        /// <exception cref="WebException">Thrown when the request fails or no response is received.</exception>
+        /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task DeleteAsync(
             string bucket,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
 
-            string header = _Header + "Delete ";
-
-            string url = _Client.BuildUrl(bucket, null, null);
-
-            using (OperationScope op = OperationScope.Start(_Client, S3LiteTelemetryNames.OperationDeleteBucket, "DELETE", bucket, null))
-            {
-                try
-                {
-                    using (RestRequest req = _Client.BuildRestRequest(HttpMethod.Delete, url))
-                    {
-                        _Client.Logger?.Invoke(_Header + "DELETE " + url);
-                        req.Headers = headers;
-
-                        using (RestResponse resp = await _Client.BuildRestResponse(req, null, token, op).ConfigureAwait(false))
-                        {
-                            if (resp == null)
-                            {
-                                _Client.Logger?.Invoke(header + "no response from " + url);
-                                WebException e = _Client.WebExceptionBuilder(null, url, null, null);
-                                throw e;
-                            }
-                            else if (resp.StatusCode >= 200 && resp.StatusCode <= 299)
-                            {
-                                _Client.Logger?.Invoke(header + resp.StatusCode + " response from " + url);
-                                op?.Succeed();
-                                return;
-                            }
-                            else
-                            {
-                                _Client.Logger?.Invoke(header + "request failed" + Environment.NewLine + resp.DataAsString);
-                                WebException e = _Client.WebExceptionBuilder(resp.StatusCode, url, null, resp.DataAsString);
-                                throw e;
-                            }
-                        }
-                    }
-                }
-                catch (Exception e)
-                {
-                    op?.Fail(e);
-                    throw;
-                }
-            }
+            S3RequestOptions options = Request(S3LiteTelemetryNames.OperationDeleteBucket, HttpMethod.Delete, bucket, null, headers, "Delete ");
+            await _Client.Executor.ExecuteAsync<bool>(options, (resp, op) => true, null, token).ConfigureAwait(false);
         }
 
         #endregion
 
         #region Private-Methods
+
+        private S3RequestOptions Request(string operation, HttpMethod method, string bucket, S3QueryString? query, NameValueCollection? headers, string logLabel)
+        {
+            S3RequestOptions options = new S3RequestOptions(operation, method, _Client.Urls.BuildWithQuery(bucket, null, query));
+            options.Bucket = bucket;
+            options.Headers = headers;
+            options.LogHeader = _Header + logLabel;
+            return options;
+        }
 
         #endregion
     }

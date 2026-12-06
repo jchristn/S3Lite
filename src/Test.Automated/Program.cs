@@ -1,6 +1,7 @@
 namespace Test.Automated
 {
     using System;
+    using System.Threading;
     using System.Threading.Tasks;
     using S3Lite;
     using Test.Shared;
@@ -25,9 +26,9 @@ namespace Test.Automated
             }
 
             S3LiteTestSettings settings = S3LiteTestSettings.FromEnvironment();
-            string? resultsPath = null;
+            AutomatedOptions automated = new AutomatedOptions();
 
-            if (!ParseArguments(args, settings, out resultsPath))
+            if (!ParseArguments(args, settings, automated))
             {
                 PrintUsage();
                 return 1;
@@ -38,24 +39,43 @@ namespace Test.Automated
                 settings.Logger = LogMessage;
             }
 
-            S3LiteTestSettings.Configure(settings);
+            using (CancellationTokenSource cts = new CancellationTokenSource())
+            {
+                // Ctrl+C stops the run and lets cleanup finish; process exit removes any container still running.
+                ConsoleCancelEventHandler onCancel = (sender, e) =>
+                {
+                    e.Cancel = true;
+                    cts.Cancel();
+                };
+                Console.CancelKeyPress += onCancel;
+                AppDomain.CurrentDomain.ProcessExit += (sender, e) => S3LiteDocker.RemoveAllContainers();
 
-            PrintConfiguration(settings, resultsPath);
+                try
+                {
+                    if (automated.DockerTargets.Count > 0)
+                        return await DockerValidation.RunAsync(settings, automated, cts.Token).ConfigureAwait(false);
 
-            ConsoleRunnerOptions options = new ConsoleRunnerOptions();
-            options.JsonResultsPath = resultsPath;
+                    S3LiteTestSettings.Configure(settings);
+                    PrintConfiguration(settings, automated.ResultsPath);
 
-            return await ConsoleRunner.RunAsync(
-                S3LiteTestSuites.All,
-                options).ConfigureAwait(false);
+                    ConsoleRunnerOptions options = new ConsoleRunnerOptions();
+                    options.JsonResultsPath = automated.ResultsPath;
+
+                    return await ConsoleRunner.RunAsync(S3LiteTestSuites.All, options, cts.Token).ConfigureAwait(false);
+                }
+                finally
+                {
+                    Console.CancelKeyPress -= onCancel;
+                    S3LiteDocker.RemoveAllContainers();
+                }
+            }
         }
 
-        private static bool ParseArguments(string[] args, S3LiteTestSettings settings, out string? resultsPath)
+        private static bool ParseArguments(string[] args, S3LiteTestSettings settings, AutomatedOptions automated)
         {
             if (args == null) throw new ArgumentNullException(nameof(args));
             if (settings == null) throw new ArgumentNullException(nameof(settings));
-
-            resultsPath = null;
+            if (automated == null) throw new ArgumentNullException(nameof(automated));
 
             for (int i = 0; i < args.Length; i++)
             {
@@ -124,7 +144,36 @@ namespace Test.Automated
                 else if (normalized == "--results")
                 {
                     if (!TryReadValue(args, ref i, out string parsedResultsPath)) return false;
-                    resultsPath = parsedResultsPath;
+                    automated.ResultsPath = parsedResultsPath;
+                }
+                else if (normalized == "--docker")
+                {
+                    if (!TryReadValue(args, ref i, out string target)) return false;
+                    string t = target.ToLowerInvariant();
+                    if (t == "all")
+                    {
+                        automated.DockerTargets.Add("minio");
+                        automated.DockerTargets.Add("less3");
+                    }
+                    else if (t == "minio" || t == "less3")
+                    {
+                        automated.DockerTargets.Add(t);
+                    }
+                    else
+                    {
+                        Console.WriteLine("Unknown --docker target: " + target + " (expected minio, less3, or all)");
+                        return false;
+                    }
+                }
+                else if (normalized == "--minio-image")
+                {
+                    if (!TryReadValue(args, ref i, out string image)) return false;
+                    automated.MinioImage = image;
+                }
+                else if (normalized == "--less3-image")
+                {
+                    if (!TryReadValue(args, ref i, out string image)) return false;
+                    automated.Less3Image = image;
                 }
                 else
                 {
@@ -188,6 +237,12 @@ namespace Test.Automated
             Console.WriteLine("  --results <path>           Export Touchstone JSON results");
             Console.WriteLine("  -h, --help                 Show this help message");
             Console.WriteLine("");
+            Console.WriteLine("Live validation in Docker (requires a running Docker daemon):");
+            Console.WriteLine("  --docker <minio|less3|all> Start each server in a throwaway container, run the full suite");
+            Console.WriteLine("                             against it, and remove the container.  Connection options are ignored.");
+            Console.WriteLine("  --minio-image <image>      MinIO image (default: " + S3LiteDockerMinio.DefaultImage + ")");
+            Console.WriteLine("  --less3-image <image>      Less3 image (default: " + S3LiteDockerLess3.DefaultImage + ")");
+            Console.WriteLine("");
             Console.WriteLine("Environment variables:");
             Console.WriteLine("  S3LITE_TEST_ENDPOINT, S3LITE_TEST_PORT, S3LITE_TEST_REGION");
             Console.WriteLine("  S3LITE_TEST_ACCESS_KEY, S3LITE_TEST_SECRET_KEY, S3LITE_TEST_BUCKET");
@@ -198,6 +253,7 @@ namespace Test.Automated
             Console.WriteLine("  dotnet run --project src/Test.Automated -- -b my-bucket -a AKIAEXAMPLE -s secretkey123 -r us-east-1");
             Console.WriteLine("  dotnet run --project src/Test.Automated -- -b public-bucket --skip-write-tests");
             Console.WriteLine("  dotnet run --project src/Test.Automated -- -b test-bucket -e localhost -p 9000 --http --path-style -a minioadmin -s minioadmin");
+            Console.WriteLine("  dotnet run --project src/Test.Automated -- --docker all --results results.json");
         }
 
         private static void PrintConfiguration(S3LiteTestSettings settings, string? resultsPath)
