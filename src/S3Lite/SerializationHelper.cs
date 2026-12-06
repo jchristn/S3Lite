@@ -139,6 +139,8 @@
         /// <typeparam name="T">Type.</typeparam>
         /// <param name="bytes">XML data.</param>
         /// <returns>Instance.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="bytes"/> is null.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the XML cannot be deserialized or deserializes to null.</exception>
         public T DeserializeXml<T>(byte[] bytes) where T : class
         {
             if (bytes == null) throw new ArgumentNullException(nameof(bytes));
@@ -151,6 +153,8 @@
         /// <typeparam name="T">Type.</typeparam>
         /// <param name="xml">XML string.</param>
         /// <returns>Instance.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="xml"/> is null or empty.</exception>
+        /// <exception cref="InvalidOperationException">Thrown when the XML cannot be deserialized or deserializes to null.</exception>
         public T DeserializeXml<T>(string xml) where T : class
         {
             if (String.IsNullOrEmpty(xml)) throw new ArgumentNullException(nameof(xml));
@@ -198,6 +202,7 @@
         /// <param name="obj">Object.</param>
         /// <param name="pretty">Pretty print.</param>
         /// <returns>XML string.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="obj"/> is null.</exception>
         public string SerializeXml(object obj, bool pretty = false)
         {
             if (obj == null) throw new ArgumentNullException(nameof(obj));

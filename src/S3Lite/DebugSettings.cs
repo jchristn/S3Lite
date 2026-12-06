@@ -10,7 +10,8 @@
         #region Public-Members
 
         /// <summary>
-        /// Enable or disable signature generation debugging.
+        /// Enable or disable signature generation debugging.  When true, each SigV4 computation is written to
+        /// <see cref="S3Client.Logger"/>.  Default is false.
         /// </summary>
         public bool Signatures { get; set; } = false;
 

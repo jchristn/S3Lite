@@ -17,6 +17,7 @@ namespace S3Lite
             return typeof(Exception).IsAssignableFrom(typeToConvert);
         }
 
+        /// <exception cref="NotSupportedException">Always thrown; exceptions are write-only.</exception>
         public override TExceptionType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             throw new NotSupportedException("Deserializing exceptions is not allowed");

@@ -56,6 +56,7 @@
         /// <summary>
         /// The size in bytes of the resource.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set to a negative value.</exception>
         [XmlElement(ElementName = "Size")]
         public long Size
         {

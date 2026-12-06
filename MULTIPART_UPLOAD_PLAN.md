@@ -308,19 +308,19 @@ Also watch for Less3 differences in multipart behavior (minimum part size enforc
 Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build with 0 warnings, run the synthetic suites, and grep for `var`, tuples, `partial class`, and em-dashes, and check file lengths.
 
 ### Phase 0: Setup
-- [ ] Branch `feature/v1.5.0` from `main` (done when this plan was written).
-- [ ] Update NuGet dependencies to latest stable (library and tests); verify Touchstone packages resolve together.
-- [ ] Baseline: run all hosts and record the test count.
+- [x] Branch `feature/v1.5.0` from `main` (done when this plan was written).
+- [x] Update NuGet dependencies to latest stable (library and tests); verify Touchstone packages resolve together.
+- [x] Baseline: run all hosts and record the test count.
 
 ### Phase 1: Code style pass (section 6)
-- [ ] S1 to S19, library and tests (S18 and S19 are structural: do them first, and verify the suite IDs, case IDs, and counts are unchanged).
-- [ ] S1 to S17 remaining items. Enable nullable in the library and reach 0 warnings.
-- [ ] Stop tracking `src/S3Lite/S3Lite.xml` (section 5, item 7) and verify the package contents.
-- [ ] All existing tests pass; no public API changes (compare the public surface before and after, for example with a reflection dump of public types and members).
+- [x] S1 to S19, library and tests (S18 and S19 are structural: do them first, and verify the suite IDs, case IDs, and counts are unchanged).
+- [x] S1 to S17 remaining items. Enable nullable in the library and reach 0 warnings.
+- [x] Stop tracking `src/S3Lite/S3Lite.xml` (section 5, item 7) and verify the package contents.
+- [x] All existing tests pass; no public API changes (compare the public surface before and after, for example with a reflection dump of public types and members).
 
 ### Phase 2: Prerequisites
-- [ ] Per-request header copies, with a regression test.
-- [ ] Query-string builder and encoding; move `?delete`; encode `versionId`.
+- [x] Per-request header copies, with a regression test.
+- [x] Query-string builder and encoding; move `?delete`; encode `versionId`.
 
 ### Phase 3: Low-level multipart APIs
 - [ ] API objects (one class per file) and XML serialization.

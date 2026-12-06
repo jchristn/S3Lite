@@ -35,8 +35,9 @@ namespace S3Lite
 
         /// <summary>
         /// Gateway port that requests are sent to.
-        /// When 0, the <see cref="S3Client.Port" /> value is used.
+        /// When 0, the <see cref="S3Client.Port" /> value is used.  Default is 0.  Minimum is 0, maximum is 65535.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set below 0 or above 65535.</exception>
         public int Port
         {
             get

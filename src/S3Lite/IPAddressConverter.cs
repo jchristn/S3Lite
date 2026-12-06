@@ -10,6 +10,8 @@ namespace S3Lite
     /// </summary>
     internal class IPAddressConverter : JsonConverter<IPAddress>
     {
+        /// <exception cref="JsonException">Thrown when the value is null.</exception>
+        /// <exception cref="FormatException">Thrown when the value is not an IP address.</exception>
         public override IPAddress Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
             string? str = reader.GetString();

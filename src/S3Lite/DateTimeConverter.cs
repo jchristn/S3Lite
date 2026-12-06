@@ -11,6 +11,7 @@ namespace S3Lite
     /// </summary>
     internal class DateTimeConverter : JsonConverter<DateTime>
     {
+        /// <exception cref="FormatException">Thrown when the value is not a date and time.</exception>
         public override DateTime Read(
                     ref Utf8JsonReader reader,
                     Type typeToConvert,

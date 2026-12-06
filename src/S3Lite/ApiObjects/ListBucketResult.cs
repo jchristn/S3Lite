@@ -46,6 +46,7 @@
         /// <summary>
         /// Number of keys.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set to a negative value.</exception>
         [XmlElement(ElementName = "KeyCount")]
         public int KeyCount
         {
@@ -63,6 +64,7 @@
         /// <summary>
         /// Maximum number of keys.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set to a negative value.</exception>
         [XmlElement(ElementName = "MaxKeys")]
         public int MaxKeys
         {
@@ -164,6 +166,7 @@
         /// <param name="nextToken">Next continuation token.</param>
         /// <param name="prefixes">Prefixes</param>
         /// <param name="bucketRegion">Bucket region.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is null or empty.</exception>
         public ListBucketResult(
             string name,
             List<ObjectMetadata> contents,

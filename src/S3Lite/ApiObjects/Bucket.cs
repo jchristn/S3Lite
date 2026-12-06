@@ -48,6 +48,7 @@
         /// </summary>
         /// <param name="name">Bucket name.</param>
         /// <param name="creation">Creation timestamp.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is null or empty.</exception>
         public Bucket(string name, DateTime creation)
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));

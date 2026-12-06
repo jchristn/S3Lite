@@ -12,6 +12,7 @@ namespace S3Lite
     /// </summary>
     internal class NameValueCollectionConverter : JsonConverter<NameValueCollection>
     {
+        /// <exception cref="NotImplementedException">Always thrown; the converter is write-only.</exception>
         public override NameValueCollection Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) => throw new NotImplementedException();
 
         public override void Write(Utf8JsonWriter writer, NameValueCollection value, JsonSerializerOptions options)

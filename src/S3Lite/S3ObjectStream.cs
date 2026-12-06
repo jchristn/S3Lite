@@ -12,6 +12,7 @@ namespace S3Lite
     /// Data is read directly from the network as you consume it; the object is never buffered in memory.
     /// The stream holds an open HTTP connection: always dispose it (for example with a using statement) when you are done,
     /// even if you did not read to the end.
+    /// Not thread safe: read from one thread at a time, as with any network stream.
     /// </summary>
     public sealed class S3ObjectStream : Stream
     {
@@ -154,6 +155,7 @@ namespace S3Lite
         /// <summary>
         /// Number of bytes read so far.  Setting the position is not supported.
         /// </summary>
+        /// <exception cref="NotSupportedException">Thrown when set.</exception>
         public override long Position
         {
             get
@@ -309,6 +311,7 @@ namespace S3Lite
         /// <param name="offset">Offset.</param>
         /// <param name="origin">Origin.</param>
         /// <returns>Nothing; always throws.</returns>
+        /// <exception cref="NotSupportedException">Always thrown.</exception>
         public override long Seek(long offset, SeekOrigin origin)
         {
             throw new NotSupportedException();
@@ -318,6 +321,7 @@ namespace S3Lite
         /// Not supported.
         /// </summary>
         /// <param name="value">Value.</param>
+        /// <exception cref="NotSupportedException">Always thrown.</exception>
         public override void SetLength(long value)
         {
             throw new NotSupportedException();
@@ -329,6 +333,7 @@ namespace S3Lite
         /// <param name="buffer">Buffer.</param>
         /// <param name="offset">Offset.</param>
         /// <param name="count">Count.</param>
+        /// <exception cref="NotSupportedException">Always thrown.</exception>
         public override void Write(byte[] buffer, int offset, int count)
         {
             throw new NotSupportedException();

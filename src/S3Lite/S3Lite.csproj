@@ -6,7 +6,6 @@
 		<LangVersion>latest</LangVersion>
 		<Version>1.4.0</Version>
 		<GenerateDocumentationFile>True</GenerateDocumentationFile>
-		<DocumentationFile>S3Lite.xml</DocumentationFile>
 		<Authors>Joel Christner</Authors>
 		<Description>Lightweight Amazon S3 client without the heft and dependency drag of the official library.</Description>
 		<Copyright>(c)2026 Joel Christner</Copyright>
@@ -49,12 +48,6 @@
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' Or '$(TargetFramework)' == 'netstandard2.1'">
 		<PackageReference Include="System.Diagnostics.DiagnosticSource" Version="11.0.0" />
-	</ItemGroup>
-
-	<ItemGroup>
-		<None Update="S3Lite.xml">
-			<CopyToOutputDirectory>Always</CopyToOutputDirectory>
-		</None>
 	</ItemGroup>
 
 </Project>

@@ -5,6 +5,8 @@ namespace S3Lite
 
     /// <summary>
     /// Amazon S3 storage client.
+    /// Thread safety: configure the client first, then API calls may be made concurrently from any thread.
+    /// Changing settings while requests are in flight is not supported.
     /// </summary>
     public class S3Client
     {
@@ -12,8 +14,9 @@ namespace S3Lite
 
         /// <summary>
         /// Buffer size, in bytes, used when streaming object data: reading an upload stream passed to
-        /// Object.WriteAsync and copying a download in Object.GetToStreamAsync.  Default is 65536.
+        /// Object.WriteAsync and copying a download in Object.GetToStreamAsync.  Default is 65536.  Minimum is 1.  Larger values reduce per-read overhead on fast links; values above about 1 MB give little benefit.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set below 1.</exception>
         public int StreamBufferSize
         {
             get
@@ -107,7 +110,8 @@ namespace S3Lite
         }
 
         /// <summary>
-        /// Region.
+        /// Region used in virtual-hosted URLs and the SigV4 credential scope.  Default is us-west-1.
+        /// Null or empty omits the region from URLs.
         /// </summary>
         public string Region
         {
@@ -122,7 +126,7 @@ namespace S3Lite
         }
 
         /// <summary>
-        /// Protocol, e.g. HTTP or HTTPS.
+        /// Protocol, HTTP or HTTPS.  Default is HTTPS.
         /// </summary>
         public ProtocolEnum Protocol
         {
@@ -137,8 +141,9 @@ namespace S3Lite
         }
 
         /// <summary>
-        /// Hostname.
+        /// Hostname of the S3 endpoint, without protocol or port.  Default is amazonaws.com.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Thrown when set to null or empty.</exception>
         public string Hostname
         {
             get
@@ -153,8 +158,9 @@ namespace S3Lite
         }
 
         /// <summary>
-        /// Port.
+        /// Port.  Default is 443.  Minimum is 0, maximum is 65535.
         /// </summary>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when set below 0 or above 65535.</exception>
         public int Port
         {
             get
@@ -212,6 +218,7 @@ namespace S3Lite
         /// <summary>
         /// Serialization helper.
         /// </summary>
+        /// <exception cref="ArgumentNullException">Thrown when set to null.</exception>
         public SerializationHelper Serializer
         {
             get
@@ -411,6 +418,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="hostname">Hostname.</param>
         /// <returns>S3Client.</returns>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="hostname"/> is null or empty.</exception>
         public S3Client WithHostname(string hostname)
         {
             if (String.IsNullOrEmpty(hostname)) throw new ArgumentNullException(nameof(hostname));
@@ -423,9 +431,10 @@ namespace S3Lite
         /// </summary>
         /// <param name="port">Port.</param>
         /// <returns>S3Client.</returns>
+        /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="port"/> is below 0 or above 65535.</exception>
         public S3Client WithPort(int port)
         {
-            _Port = port;
+            Port = port;
             return this;
         }
 
