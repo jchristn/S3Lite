@@ -1,7 +1,9 @@
 namespace S3Lite
 {
     using System;
+    using System.IO;
     using System.Net;
+    using System.Xml;
     using S3Lite.ApiObjects;
 
     /// <summary>
@@ -76,6 +78,35 @@ namespace S3Lite
             if (!String.IsNullOrEmpty(errorCode)) ret.Data.Add("ErrorCode", errorCode);
 
             return ret;
+        }
+
+        /// <summary>
+        /// Determine whether a response body is an S3 Error document.  CompleteMultipartUpload can return HTTP 200
+        /// with an Error body when the failure happens after the server has started sending the response.
+        /// </summary>
+        /// <param name="body">Response body, may be null.</param>
+        /// <returns>True when the first element of the body is named Error.</returns>
+        internal static bool IsErrorDocument(string? body)
+        {
+            if (body == null || body.Length == 0) return false;
+
+            try
+            {
+                using (StringReader sr = new StringReader(body))
+                using (XmlReader reader = XmlReader.Create(sr, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, IgnoreWhitespace = true, IgnoreComments = true }))
+                {
+                    while (reader.Read())
+                    {
+                        if (reader.NodeType == XmlNodeType.Element) return String.Equals(reader.LocalName, "Error", StringComparison.Ordinal);
+                    }
+                }
+            }
+            catch (XmlException)
+            {
+                return false;
+            }
+
+            return false;
         }
 
         private static string MessageFromStatusCode(int? statusCode, string url)

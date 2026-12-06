@@ -75,6 +75,16 @@ namespace S3Lite
         public const string BatchDeleteSize = "s3lite.client.batch_delete.size";
 
         /// <summary>
+        /// Counter: multipart parts uploaded, by outcome (success or error).  Unit {part}.
+        /// </summary>
+        public const string MultipartParts = "s3lite.client.multipart.parts";
+
+        /// <summary>
+        /// Histogram: size of each successfully uploaded multipart part.  Unit By.
+        /// </summary>
+        public const string MultipartPartSize = "s3lite.client.multipart.part.size";
+
+        /// <summary>
         /// Observable gauge (no unit): constant 1 labeled with the S3Lite assembly version.  Labels: s3lite.version.
         /// </summary>
         public const string BuildInfo = "s3lite.build.info";
@@ -232,6 +242,41 @@ namespace S3Lite
         /// </summary>
         public const string AttributeVersion = "s3lite.version";
 
+        /// <summary>
+        /// Span attribute: multipart upload ID (OpenTelemetry semantic convention aws.s3.upload_id).  Spans only.
+        /// </summary>
+        public const string AttributeUploadId = "aws.s3.upload_id";
+
+        /// <summary>
+        /// Span attribute: multipart part number (OpenTelemetry semantic convention aws.s3.part_number).  Spans only.
+        /// </summary>
+        public const string AttributePartNumber = "aws.s3.part_number";
+
+        /// <summary>
+        /// Span attribute on the MultipartUpload span: number of parts planned.
+        /// </summary>
+        public const string AttributePartCount = "s3lite.multipart.part_count";
+
+        /// <summary>
+        /// Span attribute on the MultipartUpload span: planned part size in bytes.
+        /// </summary>
+        public const string AttributePartSize = "s3lite.multipart.part_size";
+
+        /// <summary>
+        /// Span attribute on the MultipartUpload span: maximum parts uploaded concurrently.
+        /// </summary>
+        public const string AttributeConcurrency = "s3lite.multipart.concurrency";
+
+        /// <summary>
+        /// Span attribute on the MultipartUpload span: total object size in bytes.
+        /// </summary>
+        public const string AttributeObjectSize = "s3lite.multipart.object_size";
+
+        /// <summary>
+        /// Span attribute on the MultipartUpload span: true when the upload was aborted after a failure.
+        /// </summary>
+        public const string AttributeAborted = "s3lite.multipart.aborted";
+
         #endregion
 
         #region Operations
@@ -285,6 +330,41 @@ namespace S3Lite
         /// Operation: Object.DeleteMultipleAsync.
         /// </summary>
         public const string OperationDeleteObjects = "DeleteObjects";
+
+        /// <summary>
+        /// Operation: Multipart.CreateMultipartUploadAsync.
+        /// </summary>
+        public const string OperationCreateMultipartUpload = "CreateMultipartUpload";
+
+        /// <summary>
+        /// Operation: Multipart.UploadPartAsync.
+        /// </summary>
+        public const string OperationUploadPart = "UploadPart";
+
+        /// <summary>
+        /// Operation: Multipart.CompleteMultipartUploadAsync.
+        /// </summary>
+        public const string OperationCompleteMultipartUpload = "CompleteMultipartUpload";
+
+        /// <summary>
+        /// Operation: Multipart.AbortMultipartUploadAsync.
+        /// </summary>
+        public const string OperationAbortMultipartUpload = "AbortMultipartUpload";
+
+        /// <summary>
+        /// Operation: Multipart.ListPartsAsync.
+        /// </summary>
+        public const string OperationListParts = "ListParts";
+
+        /// <summary>
+        /// Operation: Multipart.ListMultipartUploadsAsync.
+        /// </summary>
+        public const string OperationListMultipartUploads = "ListMultipartUploads";
+
+        /// <summary>
+        /// Operation: the parent span of Multipart.UploadAsync, UploadFileAsync, and UploadFromFactoryAsync.
+        /// </summary>
+        public const string OperationMultipartUpload = "MultipartUpload";
 
         #endregion
 

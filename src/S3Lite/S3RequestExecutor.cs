@@ -88,6 +88,7 @@ namespace S3Lite
                 }
                 catch (Exception e)
                 {
+                    options.OnFailure?.Invoke(op, e);
                     op?.Fail(e);
                     throw;
                 }
@@ -312,6 +313,12 @@ namespace S3Lite
                     else if (!streaming && data != null && data.Length > 0)
                     {
                         resp = await req.SendAsync(data, token).ConfigureAwait(false);
+                    }
+                    else if (!streaming && data != null && !String.IsNullOrEmpty(req.ContentType))
+                    {
+                        // Empty body with a content type (CreateMultipartUpload, empty-object writes): RestWrapper would drop
+                        // the Content-Type header, which sets the object's content type.
+                        resp = await S3EmptyBodySender.SendAsync(req, _Client.HttpClient, token).ConfigureAwait(false);
                     }
                     else
                     {

@@ -323,16 +323,16 @@ Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build w
 - [x] Query-string builder and encoding; move `?delete`; encode `versionId`.
 
 ### Phase 3: Low-level multipart APIs
-- [ ] API objects (one class per file) and XML serialization.
-- [ ] `CreateMultipartUploadAsync`, `UploadPartAsync`, `CompleteMultipartUploadAsync` (with `<Error>` detection), `AbortMultipartUploadAsync`, `ListPartsAsync`, `ListMultipartUploadsAsync`.
-- [ ] Synthetic server multipart support (section 7.1).
-- [ ] Guard, internal, and synthetic low-level tests.
+- [x] API objects (one class per file) and XML serialization.
+- [x] `CreateMultipartUploadAsync`, `UploadPartAsync`, `CompleteMultipartUploadAsync` (with `<Error>` detection), `AbortMultipartUploadAsync`, `ListPartsAsync`, `ListMultipartUploadsAsync`.
+- [x] Synthetic server multipart support (section 7.1).
+- [x] Guard, internal, and synthetic low-level tests.
 
 ### Phase 4: High-level uploads
-- [ ] `MultipartUploadOptions`, `MultipartUploadProgress`, `UploadResult`.
-- [ ] Internal `MultipartUploader`: part planning, sequential path, concurrent path, progress, abort-on-failure, cancellation.
-- [ ] `UploadAsync`, `UploadFileAsync`, `UploadFromFactoryAsync`.
-- [ ] Synthetic high-level tests including large and allocation tests.
+- [x] `MultipartUploadOptions`, `MultipartUploadProgress`, `UploadResult`.
+- [x] Internal `MultipartUploader`: part planning, sequential path, concurrent path, progress, abort-on-failure, cancellation.
+- [x] `UploadAsync`, `UploadFileAsync`, `UploadFromFactoryAsync`.
+- [x] Synthetic high-level tests including large and allocation tests.
 
 ### Phase 5: Telemetry
 - [ ] Operation constants, parent span, metrics; telemetry tests; TELEMETRY.md; Grafana dashboard.

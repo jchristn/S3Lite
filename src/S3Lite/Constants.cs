@@ -29,6 +29,7 @@
         internal static string HeaderS3bLastModified = "x-amz-meta-s3b-last-modified";
 
         internal static string ContentTypeXml = "application/xml";
+        internal static string ContentTypeOctetStream = "application/octet-stream";
 
         internal static string QueryDelete = "delete";
         internal static string QueryVersionId = "versionId";

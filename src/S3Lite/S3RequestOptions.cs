@@ -72,6 +72,11 @@ namespace S3Lite
         internal string LogHeader { get; set; } = "[S3Lite] ";
 
         /// <summary>
+        /// Invoked with the operation scope (may be null) when the request fails, before the scope records the failure.
+        /// </summary>
+        internal Action<OperationScope?, Exception>? OnFailure { get; set; } = null;
+
+        /// <summary>
         /// Instantiate.
         /// </summary>
         /// <param name="operation">Telemetry operation name.</param>

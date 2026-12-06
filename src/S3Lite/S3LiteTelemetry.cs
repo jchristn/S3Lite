@@ -49,6 +49,12 @@ namespace S3Lite
         internal static readonly Histogram<long> BatchDeleteSize = Meter.CreateHistogram<long>(
             S3LiteTelemetryNames.BatchDeleteSize, "{object}", "Objects requested per DeleteObjects call.");
 
+        internal static readonly Counter<long> MultipartParts = Meter.CreateCounter<long>(
+            S3LiteTelemetryNames.MultipartParts, "{part}", "Multipart parts uploaded, by outcome.");
+
+        internal static readonly Histogram<long> MultipartPartSize = Meter.CreateHistogram<long>(
+            S3LiteTelemetryNames.MultipartPartSize, "By", "Size of each successfully uploaded multipart part.");
+
         internal static readonly ObservableGauge<int> BuildInfo = Meter.CreateObservableGauge<int>(
             S3LiteTelemetryNames.BuildInfo,
             () => new Measurement<int>(1, new KeyValuePair<string, object?>(S3LiteTelemetryNames.AttributeVersion, Version)),
@@ -91,6 +97,28 @@ namespace S3Lite
                 scope.SetTag(S3LiteTelemetryNames.AttributeListCount, count);
                 scope.SetTag(S3LiteTelemetryNames.AttributeListTruncated, truncated);
                 if (scope.MetricsEnabled) ObjectsListed.Add(count);
+            }
+            catch (Exception)
+            {
+            }
+        }
+
+        /// <summary>
+        /// Record the outcome of one UploadPart call.  Labels are bounded: outcome only.
+        /// </summary>
+        /// <param name="scope">Operation scope, may be null.</param>
+        /// <param name="success">True when the part was uploaded.</param>
+        /// <param name="size">Part size in bytes.</param>
+        internal static void RecordPart(OperationScope? scope, bool success, long size)
+        {
+            if (scope == null || !scope.MetricsEnabled) return;
+
+            try
+            {
+                MultipartParts.Add(1, new KeyValuePair<string, object?>(
+                    S3LiteTelemetryNames.AttributeOutcome,
+                    success ? S3LiteTelemetryNames.OutcomeSuccess : S3LiteTelemetryNames.OutcomeError));
+                if (success) MultipartPartSize.Record(size);
             }
             catch (Exception)
             {

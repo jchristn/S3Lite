@@ -211,6 +211,11 @@ namespace S3Lite
         public ObjectApis Object { get; private set; }
 
         /// <summary>
+        /// Multipart upload APIs.
+        /// </summary>
+        public MultipartApis Multipart { get; private set; }
+
+        /// <summary>
         /// Debug settings.
         /// </summary>
         public DebugSettings Debug { get; private set; } = new DebugSettings();
@@ -303,6 +308,7 @@ namespace S3Lite
             Service = new ServiceApis(this);
             Bucket = new BucketApis(this);
             Object = new ObjectApis(this);
+            Multipart = new MultipartApis(this);
         }
 
         /// <summary>

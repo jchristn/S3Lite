@@ -186,14 +186,22 @@ namespace Test.Shared
             byte[] requestBody = await request.ReadBodyAsync(cancellationToken).ConfigureAwait(false);
             string contentType = request.Request.ContentType ?? "application/octet-stream";
 
+            string? etag = null;
             bool bucketFound = _Store.Write<bool>(buckets =>
             {
                 if (!buckets.TryGetValue(bucketName, out S3LiteSyntheticBucket? bucket) || bucket == null) return false;
 
                 if (bucket.Objects.TryGetValue(key, out S3LiteSyntheticObject? existing) && existing != null)
+                {
                     existing.Update(requestBody, contentType);
+                    etag = existing.ETag;
+                }
                 else
-                    bucket.Objects.Add(key, new S3LiteSyntheticObject(key, requestBody, contentType));
+                {
+                    S3LiteSyntheticObject created = new S3LiteSyntheticObject(key, requestBody, contentType);
+                    bucket.Objects.Add(key, created);
+                    etag = created.ETag;
+                }
 
                 return true;
             });
@@ -204,7 +212,9 @@ namespace Test.Shared
                 return;
             }
 
-            await _Responder.SendEmptyAsync(request.Response, 200).ConfigureAwait(false);
+            Dictionary<string, string> headers = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            headers["ETag"] = "\"" + etag + "\"";
+            await _Responder.SendEmptyAsync(request.Response, 200, headers).ConfigureAwait(false);
         }
 
         private async Task HandleSinkWriteAsync(S3LiteSyntheticRequest request, CancellationToken cancellationToken)

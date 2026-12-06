@@ -1,7 +1,9 @@
 namespace Test.Shared
 {
     using System;
+    using System.Collections.Generic;
     using System.Collections.Specialized;
+    using System.Linq;
     using System.Net;
     using System.Net.Http;
     using System.Net.Sockets;
@@ -27,6 +29,10 @@ namespace Test.Shared
         private readonly S3LiteSyntheticServiceHandler _ServiceHandler;
         private readonly S3LiteSyntheticBucketHandler _BucketHandler;
         private readonly S3LiteSyntheticObjectHandler _ObjectHandler;
+        private readonly S3LiteSyntheticMultipartStore _Multipart = new S3LiteSyntheticMultipartStore();
+        private readonly S3LiteSyntheticMultipartHandler _MultipartHandler;
+        private readonly HashSet<Task> _InFlight = new HashSet<Task>();
+        private readonly object _InFlightLock = new object();
         private int _Disposed = 0;
         private Task _ListenerTask = Task.CompletedTask;
 
@@ -110,6 +116,17 @@ namespace Test.Shared
             get
             {
                 return _Log.SinkSha256;
+            }
+        }
+
+        /// <summary>
+        /// Multipart state: fault injection and observations for tests.
+        /// </summary>
+        internal S3LiteSyntheticMultipartStore Multipart
+        {
+            get
+            {
+                return _Multipart;
             }
         }
 
@@ -210,6 +227,7 @@ namespace Test.Shared
             _ServiceHandler = new S3LiteSyntheticServiceHandler(_Store, _Responder);
             _BucketHandler = new S3LiteSyntheticBucketHandler(_Store, _Responder);
             _ObjectHandler = new S3LiteSyntheticObjectHandler(_Store, _Responder, _Log);
+            _MultipartHandler = new S3LiteSyntheticMultipartHandler(_Store, _Multipart, _Responder, _Log);
         }
 
         /// <summary>
@@ -277,6 +295,7 @@ namespace Test.Shared
             try
             {
                 _ListenerTask.GetAwaiter().GetResult();
+                Task.WhenAll(SnapshotInFlight()).GetAwaiter().GetResult();
             }
             catch (Exception e) when (e is HttpListenerException || e is ObjectDisposedException || e is TaskCanceledException)
             {
@@ -297,6 +316,7 @@ namespace Test.Shared
             try
             {
                 await _ListenerTask.ConfigureAwait(false);
+                await Task.WhenAll(SnapshotInFlight()).ConfigureAwait(false);
             }
             catch (Exception e) when (e is HttpListenerException || e is ObjectDisposedException || e is TaskCanceledException)
             {
@@ -324,6 +344,7 @@ namespace Test.Shared
         {
             _CancellationTokenSource.Dispose();
             _Store.Dispose();
+            _Multipart.Dispose();
         }
 
         private static int GetAvailablePort()
@@ -350,7 +371,31 @@ namespace Test.Shared
                     break;
                 }
 
-                await HandleContextAsync(context, cancellationToken).ConfigureAwait(false);
+                // Requests are handled concurrently, as a real server would, so concurrent part uploads can be observed.
+                _ = TrackAsync(context, cancellationToken);
+            }
+        }
+
+        private async Task TrackAsync(HttpListenerContext context, CancellationToken cancellationToken)
+        {
+            Task handling = HandleContextAsync(context, cancellationToken);
+            lock (_InFlightLock) _InFlight.Add(handling);
+
+            try
+            {
+                await handling.ConfigureAwait(false);
+            }
+            finally
+            {
+                lock (_InFlightLock) _InFlight.Remove(handling);
+            }
+        }
+
+        private List<Task> SnapshotInFlight()
+        {
+            lock (_InFlightLock)
+            {
+                return _InFlight.ToList();
             }
         }
 
@@ -415,6 +460,8 @@ namespace Test.Shared
                 await _Responder.SendErrorAsync(request.Response, ErrorCode.InvalidURI, request.AbsolutePath).ConfigureAwait(false);
                 return;
             }
+
+            if (await _MultipartHandler.TryHandleAsync(request, cancellationToken).ConfigureAwait(false)) return;
 
             bool handled = String.IsNullOrEmpty(request.Key)
                 ? await _BucketHandler.TryHandleAsync(request, cancellationToken).ConfigureAwait(false)
