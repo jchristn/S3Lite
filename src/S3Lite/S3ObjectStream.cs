@@ -53,7 +53,7 @@ namespace S3Lite
         /// <summary>
         /// Content type reported by the server.
         /// </summary>
-        public string ContentType
+        public string? ContentType
         {
             get
             {
@@ -64,7 +64,7 @@ namespace S3Lite
         /// <summary>
         /// ETag reported by the server, or null.
         /// </summary>
-        public string ETag
+        public string? ETag
         {
             get
             {
@@ -173,15 +173,15 @@ namespace S3Lite
         private readonly string _Bucket;
         private readonly string _Key;
         private readonly long? _ContentLength;
-        private readonly string _ContentType;
-        private readonly string _ETag;
+        private readonly string? _ContentType;
+        private readonly string? _ETag;
         private readonly DateTime? _LastModified;
         private readonly NameValueCollection _Headers;
         private readonly Stream _Inner;
-        private RestRequest _Request;
-        private RestResponse _Response;
-        private OperationScope _Operation;
-        private StageScope _Stage;
+        private RestRequest? _Request;
+        private RestResponse? _Response;
+        private OperationScope? _Operation;
+        private StageScope? _Stage;
         private long _BytesRead = 0;
         private bool _Disposed = false;
 
@@ -195,10 +195,10 @@ namespace S3Lite
         internal S3ObjectStream(
             string bucket,
             string key,
-            RestRequest request,
+            RestRequest? request,
             RestResponse response,
-            OperationScope operation,
-            StageScope stage)
+            OperationScope? operation,
+            StageScope? stage)
         {
             if (response == null) throw new ArgumentNullException(nameof(response));
 

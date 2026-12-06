@@ -19,13 +19,13 @@
         /// ID of the owner.
         /// </summary>
         [XmlElement(ElementName = "ID", IsNullable = true)]
-        public string ID { get; set; } = null;
+        public string? ID { get; set; } = null;
 
         /// <summary>
         /// Display name of the owner.
         /// </summary>
         [XmlElement(ElementName = "DisplayName", IsNullable = true)]
-        public string DisplayName { get; set; } = null;
+        public string? DisplayName { get; set; } = null;
 
         #endregion
 

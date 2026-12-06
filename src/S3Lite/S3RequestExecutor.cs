@@ -46,19 +46,19 @@ namespace S3Lite
         /// <returns>Result.</returns>
         internal async Task<T> ExecuteAsync<T>(
             S3RequestOptions options,
-            Func<RestResponse, OperationScope, T> onSuccess,
-            Func<T> onNotFound,
+            Func<RestResponse, OperationScope?, T> onSuccess,
+            Func<T>? onNotFound,
             CancellationToken token)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
             if (onSuccess == null) throw new ArgumentNullException(nameof(onSuccess));
 
-            using (OperationScope op = OperationScope.Start(_Client, options.Operation, options.Method.Method, options.Bucket, options.Key))
+            using (OperationScope? op = OperationScope.Start(_Client, options.Operation, options.Method.Method, options.Bucket, options.Key))
             {
                 try
                 {
                     using (RestRequest req = CreateRequest(options))
-                    using (RestResponse resp = await SendAsync(req, options, token, op).ConfigureAwait(false))
+                    using (RestResponse? resp = await SendAsync(req, options, token, op).ConfigureAwait(false))
                     {
                         if (resp == null)
                         {
@@ -101,11 +101,11 @@ namespace S3Lite
         /// <param name="op">Operation scope, may be null.</param>
         /// <param name="read">Reads the body.</param>
         /// <returns>Result.</returns>
-        internal static T ReadResponse<T>(OperationScope op, Func<T> read)
+        internal static T ReadResponse<T>(OperationScope? op, Func<T> read)
         {
             if (read == null) throw new ArgumentNullException(nameof(read));
 
-            using (StageScope stage = op?.StartStage(S3LiteTelemetryNames.StageResponse))
+            using (StageScope? stage = op?.StartStage(S3LiteTelemetryNames.StageResponse))
             {
                 try
                 {
@@ -135,8 +135,9 @@ namespace S3Lite
             NameValueCollection headers = CopyHeaders(options.Headers);
             if (options.RequiredHeaders != null)
             {
-                foreach (string key in options.RequiredHeaders.AllKeys)
+                foreach (string? key in options.RequiredHeaders.AllKeys)
                 {
+                    if (key == null) continue;
                     headers.Set(key, options.RequiredHeaders.Get(key));
                 }
             }
@@ -154,7 +155,7 @@ namespace S3Lite
         /// <param name="token">Cancellation token.</param>
         /// <param name="op">Operation scope, may be null.</param>
         /// <returns>Response, or null when no response was received.</returns>
-        internal Task<RestResponse> SendAsync(RestRequest req, S3RequestOptions options, CancellationToken token, OperationScope op)
+        internal Task<RestResponse?> SendAsync(RestRequest req, S3RequestOptions options, CancellationToken token, OperationScope? op)
         {
             if (options == null) throw new ArgumentNullException(nameof(options));
             if (options.Stream != null) return BuildRestResponse(req, options.Stream, options.ContentLength, token, op);
@@ -168,7 +169,7 @@ namespace S3Lite
         /// <param name="url">URL.</param>
         /// <param name="contentType">Content type.</param>
         /// <returns>RestRequest.</returns>
-        internal RestRequest BuildRestRequest(HttpMethod method, string url, string contentType = null)
+        internal RestRequest BuildRestRequest(HttpMethod method, string url, string? contentType = null)
         {
             RestRequest req;
 
@@ -195,7 +196,7 @@ namespace S3Lite
         /// <param name="token">Cancellation token.</param>
         /// <param name="operation">Telemetry scope for the calling operation, may be null.</param>
         /// <returns>RestResponse.</returns>
-        internal Task<RestResponse> BuildRestResponse(RestRequest req, byte[] data = null, CancellationToken token = default, OperationScope operation = null)
+        internal Task<RestResponse?> BuildRestResponse(RestRequest req, byte[]? data = null, CancellationToken token = default, OperationScope? operation = null)
         {
             return SendInternalAsync(req, data, null, 0, token, operation);
         }
@@ -211,7 +212,7 @@ namespace S3Lite
         /// <param name="token">Cancellation token.</param>
         /// <param name="operation">Telemetry scope for the calling operation, may be null.</param>
         /// <returns>RestResponse.</returns>
-        internal Task<RestResponse> BuildRestResponse(RestRequest req, Stream data, long contentLength, CancellationToken token = default, OperationScope operation = null)
+        internal Task<RestResponse?> BuildRestResponse(RestRequest req, Stream data, long contentLength, CancellationToken token = default, OperationScope? operation = null)
         {
             if (data == null) throw new ArgumentNullException(nameof(data));
             if (contentLength < 0) throw new ArgumentOutOfRangeException(nameof(contentLength));
@@ -223,15 +224,15 @@ namespace S3Lite
         /// </summary>
         /// <param name="source">Source headers, may be null.</param>
         /// <returns>New collection.</returns>
-        internal static NameValueCollection CopyHeaders(NameValueCollection source)
+        internal static NameValueCollection CopyHeaders(NameValueCollection? source)
         {
             NameValueCollection ret = new NameValueCollection(StringComparer.InvariantCultureIgnoreCase);
             if (source == null) return ret;
 
-            foreach (string key in source.AllKeys)
+            foreach (string? key in source.AllKeys)
             {
                 if (key == null) continue;
-                string[] values = source.GetValues(key);
+                string[]? values = source.GetValues(key);
                 if (values == null)
                 {
                     ret.Add(key, null);
@@ -244,13 +245,13 @@ namespace S3Lite
             return ret;
         }
 
-        private async Task<RestResponse> SendInternalAsync(
+        private async Task<RestResponse?> SendInternalAsync(
             RestRequest req,
-            byte[] data,
-            Stream stream,
+            byte[]? data,
+            Stream? stream,
             long contentLength,
             CancellationToken token,
-            OperationScope operation)
+            OperationScope? operation)
         {
             if (req == null) throw new ArgumentNullException(nameof(req));
 
@@ -290,16 +291,16 @@ namespace S3Lite
             Sign(req, timestamp, signingHeaders, data, streaming, operation);
             ApplyGateway(req);
 
-            RestResponse resp;
+            RestResponse? resp;
 
-            using (StageScope sendStage = operation?.StartStage(S3LiteTelemetryNames.StageSend))
+            using (StageScope? sendStage = operation?.StartStage(S3LiteTelemetryNames.StageSend))
             {
                 // Injected after signing so the propagation headers are never part of the SigV4 signature.
                 if (_Client.Telemetry.Enable && _Client.Telemetry.PropagateContext) InjectTraceContext(req, Activity.Current);
 
                 try
                 {
-                    if (streaming && contentLength > 0)
+                    if (stream != null && contentLength > 0)
                     {
                         req.BufferSize = _Client.StreamBufferSize;
 
@@ -328,7 +329,7 @@ namespace S3Lite
 
             if (resp != null && operation != null)
             {
-                string requestId = null;
+                string? requestId = null;
                 try { requestId = resp.Headers?.Get(Constants.HeaderAmazonRequestId); } catch (Exception) { }
                 long? requestBytes = streaming ? contentLength : (data != null ? (long?)data.Length : 0);
                 long? responseBytes = resp.ContentLength > 0 ? (long?)resp.ContentLength : null;
@@ -352,7 +353,7 @@ namespace S3Lite
             return resp;
         }
 
-        private void Sign(RestRequest req, string timestamp, NameValueCollection signingHeaders, byte[] data, bool streaming, OperationScope operation)
+        private void Sign(RestRequest req, string timestamp, NameValueCollection signingHeaders, byte[]? data, bool streaming, OperationScope? operation)
         {
             if (!_Client.HasCredentials)
             {
@@ -360,7 +361,7 @@ namespace S3Lite
                 return;
             }
 
-            StageScope signStage = operation?.StartStage(S3LiteTelemetryNames.StageSign);
+            StageScope? signStage = operation?.StartStage(S3LiteTelemetryNames.StageSign);
 
             try
             {
@@ -412,7 +413,7 @@ namespace S3Lite
 
         private void ApplyGateway(RestRequest req)
         {
-            GatewayConfig gateway = _Client.Gateway;
+            GatewayConfig? gateway = _Client.Gateway;
             if (gateway == null || String.IsNullOrEmpty(gateway.Hostname)) return;
 
             // Redirect the connection (scheme/host/port) to the gateway while the signature stays bound to the upstream
@@ -432,13 +433,13 @@ namespace S3Lite
 
             if (gateway.PathRewrite != null)
                 ub.Path = gateway.PathRewrite(ub.Path);
-            else if (!String.IsNullOrEmpty(gateway.BasePath))
+            else if (gateway.BasePath != null && gateway.BasePath.Length > 0)
                 ub.Path = S3UrlBuilder.CombineGatewayPath(gateway.BasePath, ub.Path);
 
             req.Url = ub.ToString();
         }
 
-        private static void InjectTraceContext(RestRequest req, Activity activity)
+        private static void InjectTraceContext(RestRequest req, Activity? activity)
         {
             try
             {
@@ -456,16 +457,17 @@ namespace S3Lite
 
         private static NameValueCollection SortNameValueCollection(NameValueCollection nvc)
         {
-            SortedDictionary<string, string> sorted = new SortedDictionary<string, string>(StringComparer.InvariantCultureIgnoreCase);
+            SortedDictionary<string, string?> sorted = new SortedDictionary<string, string?>(StringComparer.InvariantCultureIgnoreCase);
 
-            foreach (string key in nvc.AllKeys)
+            foreach (string? key in nvc.AllKeys)
             {
+                if (key == null) continue;
                 sorted.Add(key, nvc.Get(key));
             }
 
             NameValueCollection ret = new NameValueCollection(StringComparer.InvariantCultureIgnoreCase);
 
-            foreach (KeyValuePair<string, string> kvp in sorted)
+            foreach (KeyValuePair<string, string?> kvp in sorted)
             {
                 ret.Add(kvp.Key, kvp.Value);
             }

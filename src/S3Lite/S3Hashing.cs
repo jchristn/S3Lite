@@ -16,7 +16,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="stream">Stream, may be null.</param>
         /// <returns>Hash.</returns>
-        internal static byte[] Sha256(Stream stream)
+        internal static byte[] Sha256(Stream? stream)
         {
             if (stream == null) return FromHex(Constants.EmptySha256Hash);
 
@@ -34,7 +34,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="data">Byte array, may be null.</param>
         /// <returns>Hash.</returns>
-        internal static byte[] Sha256(byte[] data)
+        internal static byte[] Sha256(byte[]? data)
         {
             if (data == null) data = Array.Empty<byte>();
 
@@ -49,7 +49,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="data">Byte array, may be null.</param>
         /// <returns>Base64-encoded MD5 digest.</returns>
-        internal static string Md5Base64(byte[] data)
+        internal static string Md5Base64(byte[]? data)
         {
             if (data == null) data = Array.Empty<byte>();
 

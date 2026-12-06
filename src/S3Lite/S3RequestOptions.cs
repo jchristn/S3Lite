@@ -29,37 +29,37 @@ namespace S3Lite
         /// <summary>
         /// Bucket, may be null.
         /// </summary>
-        internal string Bucket { get; set; }
+        internal string? Bucket { get; set; }
 
         /// <summary>
         /// Key, may be null.
         /// </summary>
-        internal string Key { get; set; }
+        internal string? Key { get; set; }
 
         /// <summary>
         /// Caller-supplied headers.  Copied into the request; never modified.  May be null.
         /// </summary>
-        internal NameValueCollection Headers { get; set; }
+        internal NameValueCollection? Headers { get; set; }
 
         /// <summary>
         /// Headers set by S3Lite, applied after the caller's headers.  May be null.
         /// </summary>
-        internal NameValueCollection RequiredHeaders { get; set; }
+        internal NameValueCollection? RequiredHeaders { get; set; }
 
         /// <summary>
         /// Content type, may be null.
         /// </summary>
-        internal string ContentType { get; set; }
+        internal string? ContentType { get; set; }
 
         /// <summary>
         /// Body as bytes, may be null.  Ignored when <see cref="Stream"/> is set.
         /// </summary>
-        internal byte[] Data { get; set; }
+        internal byte[]? Data { get; set; }
 
         /// <summary>
         /// Body as a stream, may be null.  Exactly <see cref="ContentLength"/> bytes are read from its current position.
         /// </summary>
-        internal Stream Stream { get; set; }
+        internal Stream? Stream { get; set; }
 
         /// <summary>
         /// Number of bytes to send from <see cref="Stream"/>.

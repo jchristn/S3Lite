@@ -49,9 +49,9 @@ namespace Test.Shared
 
         internal static Task TestApiConstructorsRejectNullAsync()
         {
-            AssertThrows<ArgumentNullException>(() => new BucketApis(null));
-            AssertThrows<ArgumentNullException>(() => new ObjectApis(null));
-            AssertThrows<ArgumentNullException>(() => new ServiceApis(null));
+            AssertThrows<ArgumentNullException>(() => new BucketApis(null!));
+            AssertThrows<ArgumentNullException>(() => new ObjectApis(null!));
+            AssertThrows<ArgumentNullException>(() => new ServiceApis(null!));
             return Task.CompletedTask;
         }
 
@@ -100,14 +100,14 @@ namespace Test.Shared
         {
             S3Client client = new S3Client();
 
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.ExistsAsync(null)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.ExistsAsync(null!)).ConfigureAwait(false);
             await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.ExistsAsync(String.Empty)).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.ListAsync(null)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.ListAsync(null!)).ConfigureAwait(false);
             await AssertThrowsAsync<ArgumentOutOfRangeException>(() => client.Bucket.ListAsync("bucket", maxKeys: 0)).ConfigureAwait(false);
             await AssertThrowsAsync<ArgumentOutOfRangeException>(() => client.Bucket.ListAsync("bucket", maxKeys: 1001)).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.WriteAsync(null, "us-west-1")).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.WriteAsync("bucket", null)).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.DeleteAsync(null)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.WriteAsync(null!, "us-west-1")).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.WriteAsync("bucket", null!)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Bucket.DeleteAsync(null!)).ConfigureAwait(false);
         }
 
         internal static Task TestClientCredentialStateAsync()
@@ -172,7 +172,7 @@ namespace Test.Shared
 
         internal static Task TestClientNullHttpClientConstructorAsync()
         {
-            AssertThrows<ArgumentNullException>(() => new S3Client(null));
+            AssertThrows<ArgumentNullException>(() => new S3Client(null!));
             return Task.CompletedTask;
         }
 
@@ -181,11 +181,11 @@ namespace Test.Shared
             S3Client client = new S3Client();
 
             AssertThrows<ArgumentOutOfRangeException>(() => client.StreamBufferSize = 0);
-            AssertThrows<ArgumentNullException>(() => client.Hostname = null);
+            AssertThrows<ArgumentNullException>(() => client.Hostname = null!);
             AssertThrows<ArgumentOutOfRangeException>(() => client.Port = -1);
             AssertThrows<ArgumentOutOfRangeException>(() => client.Port = 65536);
-            AssertThrows<ArgumentNullException>(() => client.Serializer = null);
-            AssertThrows<ArgumentNullException>(() => client.WithHostname(null));
+            AssertThrows<ArgumentNullException>(() => client.Serializer = null!);
+            AssertThrows<ArgumentNullException>(() => client.WithHostname(null!));
 
             return Task.CompletedTask;
         }
@@ -194,16 +194,16 @@ namespace Test.Shared
         {
             S3Client client = new S3Client();
 
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.ExistsAsync(null, "key")).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.ExistsAsync("bucket", null)).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetMetadataAsync(null, "key")).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetMetadataAsync("bucket", null)).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetAsync(null, "key")).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetAsync("bucket", null)).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync(null, "key", Array.Empty<byte>())).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync("bucket", null, Array.Empty<byte>())).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteAsync(null, "key")).ConfigureAwait(false);
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteAsync("bucket", null)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.ExistsAsync(null!, "key")).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.ExistsAsync("bucket", null!)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetMetadataAsync(null!, "key")).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetMetadataAsync("bucket", null!)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetAsync(null!, "key")).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetAsync("bucket", null!)).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync(null!, "key", Array.Empty<byte>())).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync("bucket", null!, Array.Empty<byte>())).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteAsync(null!, "key")).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteAsync("bucket", null!)).ConfigureAwait(false);
         }
 
         internal static async Task TestObjectDeleteMultipleGuardClausesAsync()
@@ -211,7 +211,7 @@ namespace Test.Shared
             S3Client client = new S3Client();
 
             // Negative: null or empty bucket.
-            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteMultipleAsync(null, new[] { "key" })).ConfigureAwait(false);
+            await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteMultipleAsync(null!, new[] { "key" })).ConfigureAwait(false);
             await AssertThrowsAsync<ArgumentNullException>(() => client.Object.DeleteMultipleAsync(String.Empty, new[] { "key" })).ConfigureAwait(false);
 
             // Negative: null collections (both overloads).
@@ -235,7 +235,7 @@ namespace Test.Shared
         internal static Task TestObjectIdentifierGuardClausesAsync()
         {
             // Negative: the convenience constructor rejects a null or empty key.
-            AssertThrows<ArgumentNullException>(() => new ObjectIdentifier(null));
+            AssertThrows<ArgumentNullException>(() => new ObjectIdentifier(null!));
             AssertThrows<ArgumentNullException>(() => new ObjectIdentifier(String.Empty));
 
             // Positive: a valid key round-trips, and a version id is optional.
@@ -258,20 +258,20 @@ namespace Test.Shared
             using (MemoryStream unwritable = new MemoryStream(new byte[4], false))
             {
                 // WriteAsync(Stream): null bucket/key/data, unreadable stream, negative length.
-                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync(null, "key", readable, 4)).ConfigureAwait(false);
-                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync("bucket", null, readable, 4)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync(null!, "key", readable, 4)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync("bucket", null!, readable, 4)).ConfigureAwait(false);
                 await AssertThrowsAsync<ArgumentNullException>(() => client.Object.WriteAsync("bucket", "key", (Stream)null!, 4)).ConfigureAwait(false);
                 await AssertThrowsAsync<ArgumentException>(() => client.Object.WriteAsync("bucket", "key", unreadable, 4)).ConfigureAwait(false);
                 await AssertThrowsAsync<ArgumentOutOfRangeException>(() => client.Object.WriteAsync("bucket", "key", readable, -1)).ConfigureAwait(false);
 
                 // GetStreamAsync: null bucket/key.
-                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetStreamAsync(null, "key")).ConfigureAwait(false);
-                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetStreamAsync("bucket", null)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetStreamAsync(null!, "key")).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetStreamAsync("bucket", null!)).ConfigureAwait(false);
                 await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetStreamAsync(String.Empty, "key")).ConfigureAwait(false);
 
                 // GetToStreamAsync: null bucket/key/destination, unwritable destination.
-                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetToStreamAsync(null, "key", readable)).ConfigureAwait(false);
-                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetToStreamAsync("bucket", null, readable)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetToStreamAsync(null!, "key", readable)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetToStreamAsync("bucket", null!, readable)).ConfigureAwait(false);
                 await AssertThrowsAsync<ArgumentNullException>(() => client.Object.GetToStreamAsync("bucket", "key", null!)).ConfigureAwait(false);
                 await AssertThrowsAsync<ArgumentException>(() => client.Object.GetToStreamAsync("bucket", "key", unwritable)).ConfigureAwait(false);
 

@@ -11,7 +11,7 @@ namespace S3Lite
     /// </summary>
     internal sealed class S3QueryString
     {
-        private readonly List<KeyValuePair<string, string>> _Parameters = new List<KeyValuePair<string, string>>();
+        private readonly List<KeyValuePair<string, string?>> _Parameters = new List<KeyValuePair<string, string?>>();
 
         /// <summary>
         /// Number of parameters.
@@ -30,11 +30,11 @@ namespace S3Lite
         /// <param name="name">Parameter name.</param>
         /// <param name="value">Parameter value, unencoded.</param>
         /// <returns>This instance.</returns>
-        internal S3QueryString Add(string name, string value)
+        internal S3QueryString Add(string name, string? value)
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));
             if (String.IsNullOrEmpty(value)) return this;
-            _Parameters.Add(new KeyValuePair<string, string>(name, value));
+            _Parameters.Add(new KeyValuePair<string, string?>(name, value));
             return this;
         }
 
@@ -46,7 +46,7 @@ namespace S3Lite
         internal S3QueryString AddFlag(string name)
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));
-            _Parameters.Add(new KeyValuePair<string, string>(name, null));
+            _Parameters.Add(new KeyValuePair<string, string?>(name, null));
             return this;
         }
 
@@ -68,7 +68,7 @@ namespace S3Lite
                 if (_Parameters[i].Value != null)
                 {
                     sb.Append('=');
-                    sb.Append(Helpers.UriEncode(_Parameters[i].Value));
+                    sb.Append(Helpers.UriEncode(_Parameters[i].Value ?? ""));
                 }
             }
 

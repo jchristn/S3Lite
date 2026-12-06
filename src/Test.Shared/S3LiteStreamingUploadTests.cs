@@ -240,8 +240,8 @@ namespace Test.Shared
                 string keyOne = GenerateObjectKey();
                 string keyTwo = GenerateObjectKey();
 
-                await client.Object.WriteAsync(SyntheticBucketName, keyOne, null).ConfigureAwait(false);
-                await client.Object.WriteAsync(SyntheticBucketName, keyTwo, null, "text/plain", null, null, ct).ConfigureAwait(false);
+                await client.Object.WriteAsync(SyntheticBucketName, keyOne, null!).ConfigureAwait(false);
+                await client.Object.WriteAsync(SyntheticBucketName, keyTwo, null!, "text/plain", null, null, ct).ConfigureAwait(false);
 
                 AssertEqual(0, server.GetObjectData(SyntheticBucketName, keyOne).Length, "first stored length");
                 AssertEqual(0, server.GetObjectData(SyntheticBucketName, keyTwo).Length, "second stored length");

@@ -235,7 +235,7 @@ namespace Test.Shared
             List<ObjectMetadata> contents = result.Contents ?? throw new InvalidOperationException("Bucket.ListAsync returned a null contents collection for prefix '" + context.ObjectPrefix + "'.");
 
             Require(result != null, "Bucket.ListAsync returned null when filtering by prefix.");
-            List<string> keys = contents.Select(metadata => metadata.Key).ToList();
+            List<string?> keys = contents.Select(metadata => metadata.Key).ToList();
 
             Require(keys.Contains(context.SmallObjectKey), "Prefix listing did not include '" + context.SmallObjectKey + "'.");
             Require(keys.Contains(context.LargeObjectKey), "Prefix listing did not include '" + context.LargeObjectKey + "'.");
@@ -279,7 +279,7 @@ namespace Test.Shared
             Require(result.Errors.Count == 0, "DeleteMultipleAsync reported " + result.Errors.Count.ToString() + " unexpected per-object error(s).");
             Require(result.Deleted.Count == 2, "DeleteMultipleAsync reported " + result.Deleted.Count.ToString() + " deleted object(s) instead of the expected 2.");
 
-            List<string> deletedKeys = result.Deleted.Select(deleted => deleted.Key).ToList();
+            List<string?> deletedKeys = result.Deleted.Select(deleted => deleted.Key).ToList();
             Require(deletedKeys.Contains(context.BatchObjectKeyOne), "DeleteMultipleAsync result did not include '" + context.BatchObjectKeyOne + "'.");
             Require(deletedKeys.Contains(context.BatchObjectKeyTwo), "DeleteMultipleAsync result did not include '" + context.BatchObjectKeyTwo + "'.");
 

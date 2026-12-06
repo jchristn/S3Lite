@@ -33,7 +33,7 @@ namespace S3Lite
             _BaseWriter.Flush();
         }
 
-        public override string LookupPrefix(string ns)
+        public override string? LookupPrefix(string ns)
         {
             return (_BaseWriter.LookupPrefix(ns));
         }
@@ -43,7 +43,7 @@ namespace S3Lite
             _BaseWriter.WriteBase64(buffer, index, count);
         }
 
-        public override void WriteCData(string text)
+        public override void WriteCData(string? text)
         {
             _BaseWriter.WriteCData(text);
         }
@@ -58,12 +58,12 @@ namespace S3Lite
             _BaseWriter.WriteChars(buffer, index, count);
         }
 
-        public override void WriteComment(string text)
+        public override void WriteComment(string? text)
         {
             _BaseWriter.WriteComment(text);
         }
 
-        public override void WriteDocType(string name, string pubid, string sysid, string subset)
+        public override void WriteDocType(string name, string? pubid, string? sysid, string? subset)
         {
             _BaseWriter.WriteDocType(name, pubid, sysid, subset);
         }
@@ -83,7 +83,7 @@ namespace S3Lite
             _BaseWriter.WriteEntityRef(name);
         }
 
-        public override void WriteProcessingInstruction(string name, string text)
+        public override void WriteProcessingInstruction(string name, string? text)
         {
             _BaseWriter.WriteProcessingInstruction(name, text);
         }
@@ -98,7 +98,7 @@ namespace S3Lite
             _BaseWriter.WriteRaw(buffer, index, count);
         }
 
-        public override void WriteStartAttribute(string prefix, string localName, string ns)
+        public override void WriteStartAttribute(string? prefix, string localName, string? ns)
         {
             _BaseWriter.WriteStartAttribute(prefix, localName, ns);
         }
@@ -113,7 +113,7 @@ namespace S3Lite
             _BaseWriter.WriteStartDocument();
         }
 
-        public override void WriteStartElement(string prefix, string localName, string ns)
+        public override void WriteStartElement(string? prefix, string localName, string? ns)
         {
             _BaseWriter.WriteStartElement(prefix, localName, ns);
         }
@@ -123,7 +123,7 @@ namespace S3Lite
             get { return _BaseWriter.WriteState; }
         }
 
-        public override void WriteString(string text)
+        public override void WriteString(string? text)
         {
             _BaseWriter.WriteString(text);
         }
@@ -133,7 +133,7 @@ namespace S3Lite
             _BaseWriter.WriteSurrogateCharEntity(lowChar, highChar);
         }
 
-        public override void WriteWhitespace(string ws)
+        public override void WriteWhitespace(string? ws)
         {
             _BaseWriter.WriteWhitespace(ws);
         }

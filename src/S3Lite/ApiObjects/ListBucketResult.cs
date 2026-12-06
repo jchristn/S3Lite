@@ -18,13 +18,13 @@
         /// Name of the bucket.
         /// </summary>
         [XmlElement(ElementName = "Name", IsNullable = true)]
-        public string Name { get; set; } = null;
+        public string? Name { get; set; } = null;
 
         /// <summary>
         /// Prefix specified in the request.
         /// </summary>
         [XmlElement(ElementName = "Prefix", IsNullable = true)]
-        public string Prefix
+        public string? Prefix
         {
             get
             {
@@ -32,7 +32,7 @@
             }
             set
             {
-                if (String.IsNullOrEmpty(value)) _Prefix = "";
+                if (value == null || value.Length == 0) _Prefix = "";
                 else _Prefix = value;
             }
         }
@@ -41,7 +41,7 @@
         /// Marker.
         /// </summary>
         [XmlElement(ElementName = "Marker", IsNullable = true)]
-        public string Marker { get; set; } = null;
+        public string? Marker { get; set; } = null;
 
         /// <summary>
         /// Number of keys.
@@ -81,7 +81,7 @@
         /// Delimiter.
         /// </summary>
         [XmlElement(ElementName = "Delimiter", IsNullable = true)]
-        public string Delimiter
+        public string? Delimiter
         {
             get
             {
@@ -89,7 +89,7 @@
             }
             set
             {
-                if (String.IsNullOrEmpty(value)) _Delimiter = "/";
+                if (value == null || value.Length == 0) _Delimiter = "/";
                 else _Delimiter = value;
             }
         }
@@ -110,7 +110,7 @@
         /// The next continuation token to supply to continue the query.
         /// </summary>
         [XmlElement(ElementName = "NextContinuationToken", IsNullable = true)]
-        public string NextContinuationToken { get; set; } = null;
+        public string? NextContinuationToken { get; set; } = null;
 
         /// <summary>
         /// Bucket contents.
@@ -169,12 +169,12 @@
             List<ObjectMetadata> contents,
             int keyCount,
             int maxKeys,
-            string prefix = null,
-            string marker = null,
-            string delimiter = null,
+            string? prefix = null,
+            string? marker = null,
+            string? delimiter = null,
             bool isTruncated = false,
-            string nextToken = null,
-            CommonPrefixes prefixes = null,
+            string? nextToken = null,
+            CommonPrefixes? prefixes = null,
             string bucketRegion = "us-west-1")
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));

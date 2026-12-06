@@ -71,7 +71,7 @@
         /// <typeparam name="T">Type.</typeparam>
         /// <param name="json">JSON string.</param>
         /// <returns>Instance.</returns>
-        public T DeserializeJson<T>(string json)
+        public T? DeserializeJson<T>(string json)
         {
             JsonSerializerOptions options = new JsonSerializerOptions();
             options.AllowTrailingCommas = true;
@@ -93,7 +93,7 @@
         /// <param name="obj">Object.</param>
         /// <param name="pretty">Pretty print.</param>
         /// <returns>JSON.</returns>
-        public string SerializeJson(object obj, bool pretty = true)
+        public string? SerializeJson(object? obj, bool pretty = true)
         {
             if (obj == null) return null;
 
@@ -125,12 +125,12 @@
         /// <typeparam name="T">Type.</typeparam>
         /// <param name="o">Object.</param>
         /// <returns>Instance.</returns>
-        public T CopyObject<T>(object o)
+        public T? CopyObject<T>(object? o)
         {
             if (o == null) return default(T);
-            string json = SerializeJson(o, false);
-            T ret = DeserializeJson<T>(json);
-            return ret;
+            string? json = SerializeJson(o, false);
+            if (json == null) return default(T);
+            return DeserializeJson<T>(json);
         }
 
         /// <summary>
@@ -176,7 +176,7 @@
 
             // The code that follows ignores namespaces
 
-            T obj = null;
+            T? obj = null;
 
             using (TextReader textReader = new StringReader(xml))
             {
@@ -184,10 +184,11 @@
                 {
                     reader.Namespaces = false;
                     XmlSerializer serializer = new XmlSerializer(typeof(T));
-                    obj = (T)serializer.Deserialize(reader);
+                    obj = (T?)serializer.Deserialize(reader);
                 }
             }
 
+            if (obj == null) throw new InvalidOperationException("The XML document deserialized to null for type " + typeof(T).Name + ".");
             return obj;
         }
 

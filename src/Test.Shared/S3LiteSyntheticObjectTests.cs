@@ -201,7 +201,7 @@ namespace Test.Shared
                 AssertEqual(GetBytes(SyntheticHelloContent).LongLength, metadata.Size, "metadata size");
                 AssertEqual("text/plain", metadata.ContentType, "metadata content type");
                 AssertTrue(!String.IsNullOrWhiteSpace(metadata.ETag), "Metadata ETag should not be empty.");
-                AssertTrue(metadata.ETag.StartsWith("\"", StringComparison.Ordinal), "Metadata ETag should be quoted.");
+                AssertTrue((metadata.ETag ?? "").StartsWith("\"", StringComparison.Ordinal), "Metadata ETag should be quoted.");
             }, cancellationToken).ConfigureAwait(false);
         }
 
@@ -221,8 +221,8 @@ namespace Test.Shared
                 AssertEqual(GetBytes(SyntheticHelloContent).LongLength, metadata.Size, "metadata size");
                 AssertEqual("text/plain", metadata.ContentType, "metadata content type");
                 AssertTrue(!String.IsNullOrWhiteSpace(metadata.ETag), "Metadata ETag should not be empty.");
-                AssertTrue(metadata.ETag.StartsWith("\"", StringComparison.Ordinal), "Metadata ETag should be quoted.");
-                AssertFalse(metadata.ETag.Contains(","), "Metadata ETag should not absorb repeated header values.");
+                AssertTrue((metadata.ETag ?? "").StartsWith("\"", StringComparison.Ordinal), "Metadata ETag should be quoted.");
+                AssertFalse((metadata.ETag ?? "").Contains(","), "Metadata ETag should not absorb repeated header values.");
                 AssertTrue(metadata.LastModified.ToUniversalTime() <= beforeRequestUtc, "Metadata LastModified should be parsed from the seeded object.");
 
                 byte[] data = await client.Object.GetAsync(SyntheticBucketName, SyntheticHelloKey, token: ct).ConfigureAwait(false);
@@ -343,7 +343,7 @@ namespace Test.Shared
             {
                 string key = GenerateObjectKey();
 
-                await client.Object.WriteAsync(SyntheticBucketName, key, null, "application/octet-stream", token: ct).ConfigureAwait(false);
+                await client.Object.WriteAsync(SyntheticBucketName, key, null!, "application/octet-stream", token: ct).ConfigureAwait(false);
                 byte[] downloaded = await client.Object.GetAsync(SyntheticBucketName, key, token: ct).ConfigureAwait(false);
 
                 AssertEqual(0, downloaded.Length, "null-data object length");

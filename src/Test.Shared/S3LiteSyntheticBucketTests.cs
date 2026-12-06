@@ -166,7 +166,7 @@ namespace Test.Shared
                 ListBucketResult result = await client.Bucket.ListAsync(SyntheticBucketName, prefix: "folder/", token: ct).ConfigureAwait(false);
 
                 AssertEqual(2, result.Contents.Count, "prefix-filtered object count");
-                AssertTrue(result.Contents.All(metadata => metadata.Key.StartsWith("folder/", StringComparison.Ordinal)), "All listed keys should match the supplied prefix.");
+                AssertTrue(result.Contents.All(metadata => metadata.Key != null && metadata.Key.StartsWith("folder/", StringComparison.Ordinal)), "All listed keys should match the supplied prefix.");
             }, cancellationToken).ConfigureAwait(false);
         }
 

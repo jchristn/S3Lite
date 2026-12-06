@@ -18,13 +18,13 @@ namespace S3Lite.ApiObjects
         /// Object key.
         /// </summary>
         [XmlElement(ElementName = "Key", IsNullable = true)]
-        public string Key { get; set; } = null;
+        public string? Key { get; set; } = null;
 
         /// <summary>
         /// Version ID of the deleted object, when versioning applies.
         /// </summary>
         [XmlElement(ElementName = "VersionId", IsNullable = true)]
-        public string VersionId { get; set; } = null;
+        public string? VersionId { get; set; } = null;
 
         /// <summary>
         /// Indicates whether the deleted object was (or became) a delete marker.
@@ -37,7 +37,7 @@ namespace S3Lite.ApiObjects
         /// Version ID of the delete marker created by the delete, when applicable.
         /// </summary>
         [XmlElement(ElementName = "DeleteMarkerVersionId", IsNullable = true)]
-        public string DeleteMarkerVersionId { get; set; } = null;
+        public string? DeleteMarkerVersionId { get; set; } = null;
 
         #endregion
 
@@ -60,7 +60,7 @@ namespace S3Lite.ApiObjects
         /// </summary>
         /// <param name="key">Object key.</param>
         /// <param name="versionId">Version ID.</param>
-        public DeletedObject(string key, string versionId = null)
+        public DeletedObject(string key, string? versionId = null)
         {
             Key = key;
             VersionId = versionId;

@@ -16,8 +16,8 @@ namespace S3Lite
     {
         #region Private-Members
 
-        private string _Header = "[S3Service] ";
-        private S3Client _Client = null;
+        private readonly string _Header = "[S3Service] ";
+        private readonly S3Client _Client;
 
         #endregion
 
@@ -46,7 +46,7 @@ namespace S3Lite
         /// <exception cref="WebException">Thrown when the request fails or no response is received.</exception>
         /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task<ListAllMyBucketsResult> ListBucketsAsync(
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             S3RequestOptions options = new S3RequestOptions(S3LiteTelemetryNames.OperationListBuckets, HttpMethod.Get, _Client.Urls.Build());

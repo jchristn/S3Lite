@@ -19,25 +19,25 @@ namespace S3Lite.ApiObjects
         /// Object key that failed to delete.
         /// </summary>
         [XmlElement(ElementName = "Key", IsNullable = true)]
-        public string Key { get; set; } = null;
+        public string? Key { get; set; } = null;
 
         /// <summary>
         /// Version ID associated with the failed delete, when applicable.
         /// </summary>
         [XmlElement(ElementName = "VersionId", IsNullable = true)]
-        public string VersionId { get; set; } = null;
+        public string? VersionId { get; set; } = null;
 
         /// <summary>
         /// S3 error code string, for example <c>AccessDenied</c> or <c>NoSuchKey</c>.
         /// </summary>
         [XmlElement(ElementName = "Code", IsNullable = true)]
-        public string Code { get; set; } = null;
+        public string? Code { get; set; } = null;
 
         /// <summary>
         /// Human-readable error message describing the failure.
         /// </summary>
         [XmlElement(ElementName = "Message", IsNullable = true)]
-        public string Message { get; set; } = null;
+        public string? Message { get; set; } = null;
 
         #endregion
 
@@ -62,7 +62,7 @@ namespace S3Lite.ApiObjects
         /// <param name="code">Error code.</param>
         /// <param name="message">Error message.</param>
         /// <param name="versionId">Version ID.</param>
-        public DeleteError(string key, string code, string message, string versionId = null)
+        public DeleteError(string key, string code, string message, string? versionId = null)
         {
             Key = key;
             Code = code;

@@ -17,8 +17,8 @@ namespace S3Lite
     {
         #region Private-Members
 
-        private string _Header = "[S3Bucket] ";
-        private S3Client _Client = null;
+        private readonly string _Header = "[S3Bucket] ";
+        private readonly S3Client _Client;
 
         #endregion
 
@@ -50,7 +50,7 @@ namespace S3Lite
         /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task<bool> ExistsAsync(
             string bucket,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -76,11 +76,11 @@ namespace S3Lite
         /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task<ListBucketResult> ListAsync(
             string bucket,
-            string prefix = null,
-            string marker = null,
-            string continuationToken = null,
+            string? prefix = null,
+            string? marker = null,
+            string? continuationToken = null,
             int maxKeys = 1000,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -99,7 +99,7 @@ namespace S3Lite
                 (resp, op) =>
                 {
                     ListBucketResult result = S3RequestExecutor.ReadResponse<ListBucketResult>(op, () => _Client.Serializer.DeserializeXml<ListBucketResult>(resp.DataAsString));
-                    S3LiteTelemetry.RecordListed(op, result?.Contents != null ? result.Contents.Count : 0, result != null && result.IsTruncated);
+                    S3LiteTelemetry.RecordListed(op, result.Contents != null ? result.Contents.Count : 0, result.IsTruncated);
                     return result;
                 },
                 null,
@@ -120,7 +120,7 @@ namespace S3Lite
         public async Task WriteAsync(
             string bucket,
             string region,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -144,7 +144,7 @@ namespace S3Lite
         /// <exception cref="OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         public async Task DeleteAsync(
             string bucket,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -157,7 +157,7 @@ namespace S3Lite
 
         #region Private-Methods
 
-        private S3RequestOptions Request(string operation, HttpMethod method, string bucket, S3QueryString query, NameValueCollection headers, string logLabel)
+        private S3RequestOptions Request(string operation, HttpMethod method, string bucket, S3QueryString? query, NameValueCollection? headers, string logLabel)
         {
             S3RequestOptions options = new S3RequestOptions(operation, method, _Client.Urls.BuildWithQuery(bucket, null, query));
             options.Bucket = bucket;

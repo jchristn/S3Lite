@@ -16,7 +16,7 @@ namespace S3Lite
                     Type typeToConvert,
                     JsonSerializerOptions options)
         {
-            string str = reader.GetString();
+            string? str = reader.GetString();
 
             DateTime val;
             if (DateTime.TryParse(str, out val)) return val;

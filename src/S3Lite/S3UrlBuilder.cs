@@ -26,7 +26,7 @@ namespace S3Lite
         /// <param name="key">Key, or null for the bucket.</param>
         /// <param name="versionId">Version ID, or null.</param>
         /// <returns>URL.</returns>
-        internal string Build(string bucket = null, string key = null, string versionId = null)
+        internal string Build(string? bucket = null, string? key = null, string? versionId = null)
         {
             S3QueryString query = new S3QueryString();
             query.Add(Constants.QueryVersionId, versionId);
@@ -40,7 +40,7 @@ namespace S3Lite
         /// <param name="key">Key, or null for the bucket.</param>
         /// <param name="query">Query parameters, or null.</param>
         /// <returns>URL.</returns>
-        internal string BuildWithQuery(string bucket, string key, S3QueryString query)
+        internal string BuildWithQuery(string? bucket, string? key, S3QueryString? query)
         {
             string url;
             if (_Client.RequestStyle == RequestStyleEnum.PathStyle) url = Constants.UrlPatternPathStyle;

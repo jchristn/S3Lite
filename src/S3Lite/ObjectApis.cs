@@ -21,8 +21,8 @@ namespace S3Lite
     {
         #region Private-Members
 
-        private string _Header = "[S3Object] ";
-        private S3Client _Client = null;
+        private readonly string _Header = "[S3Object] ";
+        private readonly S3Client _Client;
 
         #endregion
 
@@ -57,8 +57,8 @@ namespace S3Lite
         public async Task<bool> ExistsAsync(
             string bucket,
             string key,
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -83,8 +83,8 @@ namespace S3Lite
         public async Task<ObjectMetadata> GetMetadataAsync(
             string bucket,
             string key,
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -110,8 +110,8 @@ namespace S3Lite
         public async Task<byte[]> GetAsync(
             string bucket,
             string key,
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -146,8 +146,8 @@ namespace S3Lite
             string key,
             byte[] data,
             string contentType = "application/octet-stream",
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -188,8 +188,8 @@ namespace S3Lite
             Stream data,
             long contentLength,
             string contentType = "application/octet-stream",
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -222,17 +222,17 @@ namespace S3Lite
         public async Task<S3ObjectStream> GetStreamAsync(
             string bucket,
             string key,
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
             if (String.IsNullOrEmpty(key)) throw new ArgumentNullException(nameof(key));
 
             S3RequestOptions options = Request(S3LiteTelemetryNames.OperationGetObject, HttpMethod.Get, bucket, key, versionId, headers, "GetStream ");
-            OperationScope op = OperationScope.Start(_Client, options.Operation, options.Method.Method, bucket, key);
-            RestRequest req = null;
-            RestResponse resp = null;
+            OperationScope? op = OperationScope.Start(_Client, options.Operation, options.Method.Method, bucket, key);
+            RestRequest? req = null;
+            RestResponse? resp = null;
 
             try
             {
@@ -249,7 +249,7 @@ namespace S3Lite
                 {
                     _Client.Logger?.Invoke(options.LogHeader + resp.StatusCode + " response from " + options.Url);
                     op?.Succeed();
-                    StageScope stage = op?.StartStage(S3LiteTelemetryNames.StageResponse);
+                    StageScope? stage = op?.StartStage(S3LiteTelemetryNames.StageResponse);
                     return new S3ObjectStream(bucket, key, req, resp, op, stage);
                 }
 
@@ -287,8 +287,8 @@ namespace S3Lite
             string bucket,
             string key,
             Stream destination,
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -336,8 +336,8 @@ namespace S3Lite
         public async Task DeleteAsync(
             string bucket,
             string key,
-            string versionId = null,
-            NameValueCollection headers = null,
+            string? versionId = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -368,7 +368,7 @@ namespace S3Lite
             string bucket,
             IEnumerable<ObjectIdentifier> objects,
             bool quiet = false,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -429,7 +429,7 @@ namespace S3Lite
             string bucket,
             IEnumerable<string> keys,
             bool quiet = false,
-            NameValueCollection headers = null,
+            NameValueCollection? headers = null,
             CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
@@ -449,7 +449,7 @@ namespace S3Lite
 
         #region Private-Methods
 
-        private S3RequestOptions Request(string operation, HttpMethod method, string bucket, string key, string versionId, NameValueCollection headers, string logLabel)
+        private S3RequestOptions Request(string operation, HttpMethod method, string bucket, string key, string? versionId, NameValueCollection? headers, string logLabel)
         {
             S3RequestOptions options = new S3RequestOptions(operation, method, _Client.Urls.Build(bucket, key, versionId));
             options.Bucket = bucket;
@@ -466,7 +466,7 @@ namespace S3Lite
             ret.Size = resp.ContentLength != null ? resp.ContentLength.Value : 0;
             ret.ContentType = resp.ContentType;
 
-            string etag = resp.Headers.Get(Constants.HeaderETag);
+            string? etag = resp.Headers.Get(Constants.HeaderETag);
             if (!String.IsNullOrEmpty(etag)) ret.ETag = etag;
 
             DateTime lastModified;

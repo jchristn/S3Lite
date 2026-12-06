@@ -17,7 +17,7 @@ namespace S3Lite
         public override void Write(Utf8JsonWriter writer, NameValueCollection value, JsonSerializerOptions options)
         {
             Dictionary<string, string> val = value.Keys.Cast<string>()
-                .ToDictionary(k => k, k => string.Join(", ", value.GetValues(k)));
+                .ToDictionary(k => k, k => string.Join(", ", value.GetValues(k) ?? Array.Empty<string>()));
             System.Text.Json.JsonSerializer.Serialize(writer, val);
         }
     }

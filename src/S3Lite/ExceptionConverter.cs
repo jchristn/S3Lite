@@ -24,9 +24,15 @@ namespace S3Lite
 
         public override void Write(Utf8JsonWriter writer, TExceptionType value, JsonSerializerOptions options)
         {
-            IEnumerable<KeyValuePair<string, object>> serializableProperties = value.GetType()
+            if (value == null)
+            {
+                writer.WriteNullValue();
+                return;
+            }
+
+            IEnumerable<KeyValuePair<string, object?>> serializableProperties = value.GetType()
                 .GetProperties()
-                .Select(uu => new KeyValuePair<string, object>(uu.Name, uu.GetValue(value)))
+                .Select(uu => new KeyValuePair<string, object?>(uu.Name, uu.GetValue(value)))
                 .Where(uu => uu.Key != nameof(Exception.TargetSite));
 
             if (options.DefaultIgnoreCondition == JsonIgnoreCondition.WhenWritingNull)
@@ -34,7 +40,7 @@ namespace S3Lite
                 serializableProperties = serializableProperties.Where(uu => uu.Value != null);
             }
 
-            List<KeyValuePair<string, object>> propList = serializableProperties.ToList();
+            List<KeyValuePair<string, object?>> propList = serializableProperties.ToList();
 
             if (propList.Count == 0)
             {
@@ -44,7 +50,7 @@ namespace S3Lite
 
             writer.WriteStartObject();
 
-            foreach (KeyValuePair<string, object> prop in propList)
+            foreach (KeyValuePair<string, object?> prop in propList)
             {
                 writer.WritePropertyName(prop.Key);
                 JsonSerializer.Serialize(writer, prop.Value, options);

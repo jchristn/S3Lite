@@ -31,7 +31,7 @@ namespace S3Lite
         /// and <see cref="Port" />.
         /// When null or empty, no gateway routing is performed and requests go directly to <see cref="S3Client.Hostname" />.
         /// </summary>
-        public string Hostname { get; set; } = null;
+        public string? Hostname { get; set; } = null;
 
         /// <summary>
         /// Gateway port that requests are sent to.
@@ -71,7 +71,7 @@ namespace S3Lite
         /// When <see cref="PathRewrite" /> is also set, it takes precedence and this value is ignored.
         /// </para>
         /// </summary>
-        public string BasePath { get; set; } = null;
+        public string? BasePath { get; set; } = null;
 
         /// <summary>
         /// Optional delegate that maps the signed upstream path (for example <c>/bucket/key</c>) to the path the
@@ -86,7 +86,7 @@ namespace S3Lite
         /// When set, this takes precedence over <see cref="BasePath" />. When null, only <see cref="BasePath" />
         /// (if any) is applied.
         /// </summary>
-        public Func<string, string> PathRewrite { get; set; } = null;
+        public Func<string, string>? PathRewrite { get; set; } = null;
 
         #endregion
 

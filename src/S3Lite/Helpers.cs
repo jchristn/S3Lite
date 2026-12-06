@@ -39,7 +39,7 @@ namespace S3Lite
             lastModified = default(DateTime);
             if (headers == null) return false;
 
-            string value = headers.Get(Constants.HeaderS3bLastModified);
+            string? value = headers.Get(Constants.HeaderS3bLastModified);
             if (String.IsNullOrEmpty(value)) return false;
 
             return DateTime.TryParse(value, out lastModified);

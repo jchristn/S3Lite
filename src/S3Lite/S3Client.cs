@@ -30,13 +30,13 @@ namespace S3Lite
         /// <summary>
         /// Method to invoke to send log messages.
         /// </summary>
-        public Action<string> Logger { get; set; } = null;
+        public Action<string>? Logger { get; set; } = null;
 
         /// <summary>
         /// Access key, generally a base64-encoded string.
         /// When null or empty, anonymous access mode is used (no request signing).
         /// </summary>
-        public string AccessKey
+        public string? AccessKey
         {
             get
             {
@@ -52,7 +52,7 @@ namespace S3Lite
         /// Secret access key, generally a base64-encoded string.
         /// When null or empty, anonymous access mode is used (no request signing).
         /// </summary>
-        public string SecretKey
+        public string? SecretKey
         {
             get
             {
@@ -177,7 +177,7 @@ namespace S3Lite
         /// This is not a forward/HTTP (CONNECT) proxy; for that, supply an HttpClient configured with a
         /// WebProxy via <see cref="WithHttpClient" /> and leave this null.
         /// </summary>
-        public GatewayConfig Gateway
+        public GatewayConfig? Gateway
         {
             get
             {
@@ -230,7 +230,7 @@ namespace S3Lite
         /// When null, RestWrapper creates and owns its own transport for each request.
         /// When non-null, the caller owns the lifetime and transport configuration.
         /// </summary>
-        public HttpClient HttpClient
+        public HttpClient? HttpClient
         {
             get
             {
@@ -270,13 +270,13 @@ namespace S3Lite
         private string _Region = "us-west-1";
         private string _Hostname = "amazonaws.com";
         private int _Port = 443;
-        private GatewayConfig _Gateway = null;
+        private GatewayConfig? _Gateway = null;
 
         private RequestStyleEnum _RequestStyle = RequestStyleEnum.VirtualHostedStyle;
         private SignatureVersionEnum _SignatureVersion = SignatureVersionEnum.Version4;
-        private string _AccessKey = null;
-        private string _SecretKey = null;
-        private HttpClient _HttpClient = null;
+        private string? _AccessKey = null;
+        private string? _SecretKey = null;
+        private HttpClient? _HttpClient = null;
 
         private SerializationHelper _Serializer = new SerializationHelper();
         private TelemetrySettings _Telemetry = new TelemetrySettings();
@@ -319,7 +319,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="logger">Logger method.</param>
         /// <returns>S3Client.</returns>
-        public S3Client WithLogger(Action<string> logger)
+        public S3Client WithLogger(Action<string>? logger)
         {
             Logger = logger;
             return this;
@@ -332,7 +332,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="httpClient">HTTP client instance, or null to clear a previously assigned client.</param>
         /// <returns>S3Client.</returns>
-        public S3Client WithHttpClient(HttpClient httpClient)
+        public S3Client WithHttpClient(HttpClient? httpClient)
         {
             _HttpClient = httpClient;
             return this;
@@ -355,7 +355,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="accessKey">Access key, or null for anonymous access.</param>
         /// <returns>S3Client.</returns>
-        public S3Client WithAccessKey(string accessKey)
+        public S3Client WithAccessKey(string? accessKey)
         {
             _AccessKey = accessKey;
             return this;
@@ -367,7 +367,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="secretKey">Secret key, or null for anonymous access.</param>
         /// <returns>S3Client.</returns>
-        public S3Client WithSecretKey(string secretKey)
+        public S3Client WithSecretKey(string? secretKey)
         {
             _SecretKey = secretKey;
             return this;
@@ -441,7 +441,7 @@ namespace S3Lite
         /// </summary>
         /// <param name="gateway">Gateway settings, or null to disable gateway routing.</param>
         /// <returns>S3Client.</returns>
-        public S3Client WithGateway(GatewayConfig gateway)
+        public S3Client WithGateway(GatewayConfig? gateway)
         {
             _Gateway = gateway;
             return this;

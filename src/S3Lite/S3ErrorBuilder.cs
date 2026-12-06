@@ -31,7 +31,7 @@ namespace S3Lite
         /// <param name="reqBody">Request body, may be null.</param>
         /// <param name="respBody">Response body, may be null.</param>
         /// <returns>WebException.</returns>
-        internal WebException Build(int? statusCode, string url, string reqBody, string respBody)
+        internal WebException Build(int? statusCode, string url, string? reqBody, string? respBody)
         {
             string statusStr = statusCode != null ? statusCode.Value.ToString() : "(null)";
             _Client.Logger?.Invoke(_Header + "creating web exception for status " + statusStr + " URL " + url);
@@ -39,13 +39,13 @@ namespace S3Lite
             if (statusCode == null) throw new WebException(MessageFromStatusCode(null, url));
 
             string message = MessageFromStatusCode(statusCode, url);
-            string key = null;
-            string versionId = null;
-            string requestId = null;
-            string resource = null;
-            string errorCode = null;
+            string? key = null;
+            string? versionId = null;
+            string? requestId = null;
+            string? resource = null;
+            string? errorCode = null;
 
-            if (!String.IsNullOrEmpty(respBody))
+            if (respBody != null && respBody.Length > 0)
             {
                 try
                 {

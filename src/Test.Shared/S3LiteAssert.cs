@@ -99,7 +99,7 @@ namespace Test.Shared
             }
         }
 
-        internal static void AssertSame(object expected, object actual, string label)
+        internal static void AssertSame(object? expected, object? actual, string label)
         {
             if (!Object.ReferenceEquals(expected, actual))
             {

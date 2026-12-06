@@ -17,7 +17,7 @@
         /// Object key.
         /// </summary>
         [XmlElement(ElementName = "Key", IsNullable = true)]
-        public string Key { get; set; } = null;
+        public string? Key { get; set; } = null;
 
         /// <summary>
         /// Timestamp from the last modification of the resource.
@@ -29,7 +29,7 @@
         /// ETag of the resource.
         /// </summary>
         [XmlElement(ElementName = "ETag", IsNullable = true)]
-        public string ETag
+        public string? ETag
         {
             get
             {
@@ -37,7 +37,7 @@
             }
             set
             {
-                if (!String.IsNullOrEmpty(value))
+                if (value != null && value.Length > 0)
                 {
                     value = value.Trim();
                     if (!value.StartsWith("\"")) value = "\"" + value;
@@ -87,7 +87,7 @@
         #region Private-Members
 
         private long _Size = 0;
-        private string _ETag = null;
+        private string? _ETag = null;
 
         #endregion
 

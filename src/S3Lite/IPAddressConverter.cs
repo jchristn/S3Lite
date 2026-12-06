@@ -12,7 +12,8 @@ namespace S3Lite
     {
         public override IPAddress Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
         {
-            string str = reader.GetString();
+            string? str = reader.GetString();
+            if (str == null) throw new JsonException("An IP address value cannot be null.");
             return IPAddress.Parse(str);
         }
 

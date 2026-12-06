@@ -19,7 +19,7 @@
         /// The name of the bucket.
         /// </summary>
         [XmlElement(ElementName = "Name", IsNullable = true)]
-        public string Name { get; set; } = null;
+        public string? Name { get; set; } = null;
 
         /// <summary>
         /// The timestamp from bucket creation.
