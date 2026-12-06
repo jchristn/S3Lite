@@ -247,6 +247,13 @@ Existing tests must keep passing unchanged except for the deliberate fixes (head
 
 ### 7.3 Live validation in ephemeral Docker containers
 
+**Codified, not ad hoc (maintainer requirement, 2026-12-06).** Live validation against MinIO and Less3 must be reproducible by anyone, in two ways:
+
+1. **Harness:** `Test.Automated --docker <minio|less3|all>` checks for a working Docker CLI and daemon. If they are missing, it exits non-zero with a clear message. It never silently skips. It then starts each server in a throwaway container on a free `127.0.0.1` port, waits for health, prepares it (creates the MinIO bucket; for Less3, generates `system.json` with `ValidateSignatures` set to true), runs the full suite against it, and always removes the container and scratch files, even on failure or Ctrl+C. Images can be overridden (`--minio-image`, `--less3-image`), with documented defaults. The orchestration lives in `Test.Shared`, one class per server (`S3LiteDockerMinio`, `S3LiteDockerLess3`) plus a small `S3LiteDocker` CLI wrapper, so the xUnit and NUnit hosts can reuse it later.
+2. **Documentation:** the README "Automated Testing" section documents the one-command harness and the equivalent manual `docker run` steps below, plus the known Less3 empty-object issue.
+
+The manual equivalent:
+
 Run both servers in throwaway containers on non-default ports; remove them when done. Use `127.0.0.1` for all loopback URLs.
 
 ```bash
@@ -332,7 +339,8 @@ Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build w
 
 ### Phase 6: Live validation
 - [ ] Extend `ObjectLifecycle` (section 7.2).
-- [ ] MinIO and Less3 runs in ephemeral containers (section 7.3), both frameworks; record results.
+- [ ] Implement `--docker` orchestration in the harness (section 7.3) and document it plus the manual steps in the README.
+- [ ] MinIO and Less3 runs through `--docker all`, on both frameworks; record the results.
 
 ### Phase 7: Documentation
 - [ ] README, CHANGELOG, TELEMETRY.md, XML docs, csproj version and release notes (section 8).
