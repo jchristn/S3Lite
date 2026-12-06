@@ -15,6 +15,7 @@ namespace Test.Shared
     using static Test.Shared.S3LiteAssert;
     using static Test.Shared.S3LiteSyntheticConstants;
     using static Test.Shared.S3LiteSyntheticHarness;
+    using static Test.Shared.S3LiteTelemetryMultipartTests;
     using static Test.Shared.S3LiteTelemetryOperationTests;
     using static Test.Shared.S3LiteTestHelpers;
 
@@ -53,7 +54,10 @@ namespace Test.Shared
                     new TestCaseDescriptor(suiteId, "ObjectKeysOptIn", "Object keys appear on spans only when IncludeObjectKeys is true, and never on metrics", ct => TestTelemetryObjectKeysOptInAsync(ct)),
                     new TestCaseDescriptor(suiteId, "MetricsOnlyAndTracesOnly", "EnableMetrics and EnableTraces toggle each signal independently", ct => TestTelemetryTogglesAsync(ct)),
                     new TestCaseDescriptor(suiteId, "BuildInfoGauge", "s3lite.build.info reports 1 with the assembly version", ct => TestTelemetryBuildInfoAsync(ct)),
-                    new TestCaseDescriptor(suiteId, "LabelsAreBounded", "Metric labels never carry bucket names, keys, or request IDs", ct => TestTelemetryLabelsAreBoundedAsync(ct))
+                    new TestCaseDescriptor(suiteId, "LabelsAreBounded", "Metric labels never carry bucket names, keys, or request IDs", ct => TestTelemetryLabelsAreBoundedAsync(ct)),
+                    new TestCaseDescriptor(suiteId, "MultipartParentSpan", "Multipart uploads emit a MultipartUpload span that parents the create, part, and complete spans", ct => TestMultipartParentSpanAsync(ct)),
+                    new TestCaseDescriptor(suiteId, "MultipartPartMetrics", "Multipart uploads record part counts and sizes with bounded labels", ct => TestMultipartPartMetricsAsync(ct)),
+                    new TestCaseDescriptor(suiteId, "MultipartFailureRecorded", "A failed multipart upload records a failed part, an aborted error span, and the abort span", ct => TestMultipartFailureRecordedAsync(ct))
                 });
         }
 
@@ -72,6 +76,10 @@ namespace Test.Shared
             AssertEqual("s3lite.client.batch_delete.objects", S3LiteTelemetryNames.BatchDeleteObjects, "batch delete objects name");
             AssertEqual("s3lite.client.batch_delete.size", S3LiteTelemetryNames.BatchDeleteSize, "batch delete size name");
             AssertEqual("s3lite.build.info", S3LiteTelemetryNames.BuildInfo, "build info name");
+            AssertEqual("s3lite.client.multipart.parts", S3LiteTelemetryNames.MultipartParts, "multipart parts name");
+            AssertEqual("s3lite.client.multipart.part.size", S3LiteTelemetryNames.MultipartPartSize, "multipart part size name");
+            AssertEqual("aws.s3.upload_id", S3LiteTelemetryNames.AttributeUploadId, "upload ID attribute");
+            AssertEqual("aws.s3.part_number", S3LiteTelemetryNames.AttributePartNumber, "part number attribute");
             return Task.CompletedTask;
         }
 
