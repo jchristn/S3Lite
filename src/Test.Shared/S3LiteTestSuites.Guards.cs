@@ -116,18 +116,18 @@ namespace Test.Shared
         private static Task TestCombineGatewayPathNormalizationAsync()
         {
             // A prefix supplied with or without leading/trailing slashes yields the same combined path.
-            AssertEqual("/s3/bucket/key", S3Client.CombineGatewayPath("s3", "/bucket/key"), "prefix without leading slash");
-            AssertEqual("/s3/bucket/key", S3Client.CombineGatewayPath("/s3", "/bucket/key"), "prefix with leading slash");
-            AssertEqual("/s3/bucket/key", S3Client.CombineGatewayPath("/s3/", "/bucket/key"), "prefix with trailing slash");
+            AssertEqual("/s3/bucket/key", S3UrlBuilder.CombineGatewayPath("s3", "/bucket/key"), "prefix without leading slash");
+            AssertEqual("/s3/bucket/key", S3UrlBuilder.CombineGatewayPath("/s3", "/bucket/key"), "prefix with leading slash");
+            AssertEqual("/s3/bucket/key", S3UrlBuilder.CombineGatewayPath("/s3/", "/bucket/key"), "prefix with trailing slash");
 
             // A signed path missing its leading slash is normalized to an absolute path.
-            AssertEqual("/s3/bucket/key", S3Client.CombineGatewayPath("/s3", "bucket/key"), "signed path without leading slash");
+            AssertEqual("/s3/bucket/key", S3UrlBuilder.CombineGatewayPath("/s3", "bucket/key"), "signed path without leading slash");
 
             // An empty signed path collapses to the prefix root.
-            AssertEqual("/s3/", S3Client.CombineGatewayPath("/s3", String.Empty), "empty signed path");
+            AssertEqual("/s3/", S3UrlBuilder.CombineGatewayPath("/s3", String.Empty), "empty signed path");
 
             // A multi-segment prefix is preserved intact.
-            AssertEqual("/proxy/s3/bucket/key", S3Client.CombineGatewayPath("/proxy/s3/", "/bucket/key"), "multi-segment prefix");
+            AssertEqual("/proxy/s3/bucket/key", S3UrlBuilder.CombineGatewayPath("/proxy/s3/", "/bucket/key"), "multi-segment prefix");
 
             return Task.CompletedTask;
         }
@@ -136,7 +136,7 @@ namespace Test.Shared
         {
             S3Client client = new S3Client();
 
-            using (RestRequest request = client.BuildRestRequest(HttpMethod.Put, "http://127.0.0.1:9000/test", "text/plain"))
+            using (RestRequest request = client.Executor.BuildRestRequest(HttpMethod.Put, "http://127.0.0.1:9000/test", "text/plain"))
             {
                 AssertEqual(HttpMethod.Put.ToString(), request.Method.ToString(), "request method");
                 AssertEqual(Constants.HeaderUserAgentValue, request.Headers[Constants.HeaderUserAgent], "user agent header");
@@ -155,7 +155,7 @@ namespace Test.Shared
             client.Port = 9000;
             client.Region = String.Empty;
 
-            string url = client.BuildUrl("demo-bucket", "folder/file.txt", "v1");
+            string url = client.Urls.Build("demo-bucket", "folder/file.txt", "v1");
 
             AssertEqual("http://127.0.0.1:9000/demo-bucket/folder/file.txt?versionId=v1", url, "path-style URL");
             return Task.CompletedTask;
@@ -164,7 +164,7 @@ namespace Test.Shared
         private static Task TestBuildUrlServiceRootAsync()
         {
             S3Client client = new S3Client();
-            string url = client.BuildUrl();
+            string url = client.Urls.Build();
 
             AssertEqual("https://s3.us-west-1.amazonaws.com:443/", url, "service root URL");
             return Task.CompletedTask;
@@ -173,7 +173,7 @@ namespace Test.Shared
         private static Task TestBuildUrlVirtualHostedAsync()
         {
             S3Client client = new S3Client();
-            string url = client.BuildUrl("demo-bucket", "hello.txt");
+            string url = client.Urls.Build("demo-bucket", "hello.txt");
 
             AssertEqual("https://demo-bucket.s3.us-west-1.amazonaws.com:443/hello.txt", url, "virtual-hosted URL");
             return Task.CompletedTask;
@@ -335,7 +335,7 @@ namespace Test.Shared
         private static Task TestSha256NullBytesAsync()
         {
             S3Client client = new S3Client();
-            byte[] hash = client.Sha256((byte[]?)null!);
+            byte[] hash = S3Hashing.Sha256((byte[]?)null!);
 
             AssertByteArraysEqual(BytesFromHexString(Constants.EmptySha256Hash), hash, "empty SHA256");
             return Task.CompletedTask;
@@ -345,11 +345,11 @@ namespace Test.Shared
         {
             S3Client client = new S3Client();
             byte[] data = System.Text.Encoding.UTF8.GetBytes("hash me");
-            byte[] byteHash = client.Sha256(data);
+            byte[] byteHash = S3Hashing.Sha256(data);
 
             using (MemoryStream stream = new MemoryStream(data))
             {
-                byte[] streamHash = client.Sha256(stream);
+                byte[] streamHash = S3Hashing.Sha256(stream);
                 AssertByteArraysEqual(byteHash, streamHash, "stream SHA256");
             }
 
@@ -361,7 +361,7 @@ namespace Test.Shared
             S3Client client = new S3Client();
             Error error = new Error(ErrorCode.NoSuchKey, "missing.txt", "v1", "req-123", "/demo-bucket/missing.txt");
             string xml = client.Serializer.SerializeXml(error);
-            WebException exception = client.WebExceptionBuilder(404, "http://localhost/demo-bucket/missing.txt", null, xml);
+            WebException exception = client.Errors.Build(404, "http://localhost/demo-bucket/missing.txt", null, xml);
 
             AssertEqual("The specified key does not exist.", exception.Message, "web exception message");
             AssertWebException(exception, 404, ErrorCode.NoSuchKey.ToString(), "missing.txt");
@@ -377,7 +377,7 @@ namespace Test.Shared
             S3Client client = new S3Client();
 
             AssertThrows<WebException>(
-                () => client.WebExceptionBuilder(null, "http://localhost/demo-bucket/missing.txt", null, null),
+                () => client.Errors.Build(null, "http://localhost/demo-bucket/missing.txt", null, null),
                 exception =>
                 {
                     AssertEqual(

@@ -1070,6 +1070,14 @@
             <param name="cancellationToken">Cancellation token.</param>
             <returns>Number of bytes read; zero at the end of the exposed range.</returns>
         </member>
+        <member name="M:S3Lite.BoundedReadStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)">
+            <summary>
+            Read bytes asynchronously.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="cancellationToken">Cancellation token.</param>
+            <returns>Number of bytes read; zero at the end of the exposed range.</returns>
+        </member>
         <member name="M:S3Lite.BoundedReadStream.Seek(System.Int64,System.IO.SeekOrigin)">
             <summary>
             Seek.
@@ -1106,53 +1114,74 @@
         <member name="T:S3Lite.BucketApis">
             <summary>
             Amazon S3 bucket APIs.
+            Thread safe: methods may be called concurrently.  Caller-supplied header collections are copied and never modified.
             </summary>
         </member>
         <member name="M:S3Lite.BucketApis.#ctor(S3Lite.S3Client)">
             <summary>
             Instantiate.
             </summary>
+            <param name="client">S3 client.</param>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="client"/> is null.</exception>
         </member>
         <member name="M:S3Lite.BucketApis.ExistsAsync(System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
-            List the contents of a bucket.
+            Check bucket existence.
             </summary>
             <param name="bucket">Bucket.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
-            <returns>Boolean indicating existence.</returns>
+            <returns>True if the bucket exists, false if the server returned 404.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails with a status other than 404, or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.BucketApis.ListAsync(System.String,System.String,System.String,System.String,System.Int32,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
-            List the contents of a bucket.
+            List the contents of a bucket (ListObjectsV2).  Query values are percent-encoded.
             </summary>
             <param name="bucket">Bucket.</param>
-            <param name="prefix">Prefix.</param>
-            <param name="marker">Marker.</param>
-            <param name="continuationToken">Continuation token.</param>
-            <param name="maxKeys">Maximum key count.  Must be greater than zero and less than or equal to 1000.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="prefix">Prefix, or null.</param>
+            <param name="marker">Marker (start-after key), or null.</param>
+            <param name="continuationToken">Continuation token from a previous truncated result, or null.</param>
+            <param name="maxKeys">Maximum key count.  Default 1000, minimum 1, maximum 1000.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>List bucket result.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException">Thrown when <paramref name="maxKeys"/> is less than 1 or greater than 1000.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.BucketApis.WriteAsync(System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
             Create a bucket.
             </summary>
             <param name="bucket">Bucket.</param>
-            <param name="region">Region.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="region">Region, sent as the location constraint.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Task.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="region"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.BucketApis.DeleteAsync(System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
-            Delete a bucket.
+            Delete a bucket.  The bucket must be empty.
             </summary>
             <param name="bucket">Bucket.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
-            <returns>List bucket result.</returns>
+            <returns>Task.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
+        </member>
+        <member name="T:S3Lite.DateTimeConverter">
+            <summary>
+            JSON converter for DateTime values.
+            </summary>
         </member>
         <member name="T:S3Lite.DebugSettings">
             <summary>
@@ -1167,6 +1196,11 @@
         <member name="M:S3Lite.DebugSettings.#ctor">
             <summary>
             Instantiate.
+            </summary>
+        </member>
+        <member name="T:S3Lite.ExceptionConverter`1">
+            <summary>
+            JSON converter that writes exceptions as objects.
             </summary>
         </member>
         <member name="T:S3Lite.GatewayConfig">
@@ -1256,15 +1290,28 @@
             <param name="lastModified">Parsed timestamp.</param>
             <returns>True if a timestamp was parsed.</returns>
         </member>
+        <member name="T:S3Lite.IPAddressConverter">
+            <summary>
+            JSON converter for IPAddress values.
+            </summary>
+        </member>
+        <member name="T:S3Lite.NameValueCollectionConverter">
+            <summary>
+            JSON converter that writes a NameValueCollection as an object.  Reading is not supported.
+            </summary>
+        </member>
         <member name="T:S3Lite.ObjectApis">
             <summary>
             Amazon S3 object APIs.
+            Thread safe: methods may be called concurrently.  Caller-supplied header collections are copied and never modified.
             </summary>
         </member>
         <member name="M:S3Lite.ObjectApis.#ctor(S3Lite.S3Client)">
             <summary>
             Instantiate.
             </summary>
+            <param name="client">S3 client.</param>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="client"/> is null.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.ExistsAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1272,10 +1319,13 @@
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="versionId">Version ID, or null for the current version.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
-            <returns>Boolean indicating existence.</returns>
+            <returns>True if the object exists, false if the server returned 404.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="key"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails with a status other than 404, or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.GetMetadataAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1283,10 +1333,13 @@
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="versionId">Version ID, or null for the current version.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
-            <returns>Object metadata.</returns>
+            <returns>Object metadata.  Never null.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="key"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails (including 404) or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.GetAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1295,24 +1348,31 @@
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="versionId">Version ID, or null for the current version.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Object data.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="key"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.Byte[],System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
             Write object from a byte array.  For large objects use the <see cref="T:System.IO.Stream"/> overload of
-            <see cref="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.IO.Stream,System.Int64,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)"/> instead.
+            <see cref="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.IO.Stream,System.Int64,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)"/>,
+            or <see cref="!:MultipartApis.UploadAsync"/> for objects over 5 GB.
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
-            <param name="data">Data.</param>
-            <param name="contentType">Content type.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="data">Data.  Null writes an empty object.</param>
+            <param name="contentType">Content type.  Default is application/octet-stream.</param>
+            <param name="versionId">Version ID, or null.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Task.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="key"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.WriteAsync(System.String,System.String,System.IO.Stream,System.Int64,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1320,21 +1380,23 @@
             Exactly <paramref name="contentLength"/> bytes are read from <paramref name="data"/>, starting at its current position.
             The stream does not need to be seekable, and it is not closed or disposed.
             The request is signed with UNSIGNED-PAYLOAD so the stream is read only once; use HTTPS to protect the payload in transit.
-            A single PUT is limited by S3 to 5 GB.
+            A single PUT is limited by S3 to 5 GB; use <see cref="!:MultipartApis.UploadAsync"/> for larger objects.
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
             <param name="data">Readable stream containing the object data.</param>
-            <param name="contentLength">Number of bytes to read from the stream and upload.  For a seekable stream positioned at the start, use its Length.</param>
-            <param name="contentType">Content type.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="contentLength">Number of bytes to read from the stream and upload.  Minimum 0.  For a seekable stream positioned at the start, use its Length.</param>
+            <param name="contentType">Content type.  Default is application/octet-stream.</param>
+            <param name="versionId">Version ID, or null.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Task.</returns>
-            <exception cref="T:System.ArgumentNullException">bucket, key, or data is null.</exception>
-            <exception cref="T:System.ArgumentException">data is not readable.</exception>
-            <exception cref="T:System.ArgumentOutOfRangeException">contentLength is negative.</exception>
-            <exception cref="T:System.IO.EndOfStreamException">The stream ended before contentLength bytes were read.</exception>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/>, <paramref name="key"/>, or <paramref name="data"/> is null.</exception>
+            <exception cref="T:System.ArgumentException">Thrown when <paramref name="data"/> is not readable.</exception>
+            <exception cref="T:System.ArgumentOutOfRangeException">Thrown when <paramref name="contentLength"/> is negative.</exception>
+            <exception cref="T:System.IO.EndOfStreamException">Thrown when the stream ends before <paramref name="contentLength"/> bytes were read.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.GetStreamAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1344,10 +1406,13 @@
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request, for example a Range header.</param>
+            <param name="versionId">Version ID, or null for the current version.</param>
+            <param name="headers">Additional headers to add to the request, for example a Range header, or null.</param>
             <param name="token">Cancellation token.  Applies to sending the request and receiving the response headers; pass a token to each read to cancel reads.</param>
-            <returns>Object stream.  The caller must dispose it.</returns>
+            <returns>Object stream.  Never null.  The caller must dispose it.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="key"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.GetToStreamAsync(System.String,System.String,System.IO.Stream,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1357,12 +1422,15 @@
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
             <param name="destination">Writable destination stream.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request, for example a Range header.</param>
+            <param name="versionId">Version ID, or null for the current version.</param>
+            <param name="headers">Additional headers to add to the request, for example a Range header, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Number of bytes written to the destination stream.</returns>
-            <exception cref="T:System.ArgumentNullException">bucket, key, or destination is null.</exception>
-            <exception cref="T:System.ArgumentException">destination is not writable.</exception>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/>, <paramref name="key"/>, or <paramref name="destination"/> is null.</exception>
+            <exception cref="T:System.ArgumentException">Thrown when <paramref name="destination"/> is not writable.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.IO.IOException">Thrown when reading the response or writing the destination fails.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.DeleteAsync(System.String,System.String,System.String,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1370,10 +1438,13 @@
             </summary>
             <param name="bucket">Bucket.</param>
             <param name="key">Key.</param>
-            <param name="versionId">Version ID.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="versionId">Version ID, or null for the current version.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Task.</returns>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> or <paramref name="key"/> is null or empty.</exception>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.DeleteMultipleAsync(System.String,System.Collections.Generic.IEnumerable{S3Lite.ApiObjects.ObjectIdentifier},System.Boolean,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1385,13 +1456,14 @@
             <param name="bucket">Bucket.</param>
             <param name="objects">Objects to delete.  Must contain between 1 and 1000 entries, each with a non-empty key.</param>
             <param name="quiet">When true, enables quiet mode so the response omits entries for successfully deleted objects and returns only failures.  Default is false.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Delete result describing the deleted objects and any per-object errors.</returns>
             <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty, or when <paramref name="objects"/> is null.</exception>
             <exception cref="T:System.ArgumentException">Thrown when <paramref name="objects"/> is empty or contains a null entry or an entry with a null or empty key.</exception>
             <exception cref="T:System.ArgumentOutOfRangeException">Thrown when <paramref name="objects"/> contains more than 1000 entries.</exception>
             <exception cref="T:System.Net.WebException">Thrown when the request itself fails, for example when the bucket does not exist or access is denied.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="M:S3Lite.ObjectApis.DeleteMultipleAsync(System.String,System.Collections.Generic.IEnumerable{System.String},System.Boolean,System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
@@ -1403,13 +1475,14 @@
             <param name="bucket">Bucket.</param>
             <param name="keys">Object keys to delete.  Must contain between 1 and 1000 non-empty keys.</param>
             <param name="quiet">When true, enables quiet mode so the response omits entries for successfully deleted objects and returns only failures.  Default is false.</param>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>Delete result describing the deleted objects and any per-object errors.</returns>
             <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty, or when <paramref name="keys"/> is null.</exception>
             <exception cref="T:System.ArgumentException">Thrown when <paramref name="keys"/> is empty or contains a null or empty key.</exception>
             <exception cref="T:System.ArgumentOutOfRangeException">Thrown when <paramref name="keys"/> contains more than 1000 entries.</exception>
             <exception cref="T:System.Net.WebException">Thrown when the request itself fails, for example when the bucket does not exist or access is denied.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="T:S3Lite.OperationScope">
             <summary>
@@ -1687,78 +1760,85 @@
             </summary>
             <returns></returns>
         </member>
-        <member name="M:S3Lite.S3Client.BuildUrl(System.String,System.String,System.String)">
+        <member name="P:S3Lite.S3Client.Urls">
             <summary>
-            Build the URL given the request style, protocol, hostname, port, region, bucket, and key.
+            URL builder.
             </summary>
-            <param name="bucket">Bucket.</param>
-            <param name="key">Key.</param>
-            <param name="versionId">Version ID.</param>
-            <returns>String.</returns>
         </member>
-        <member name="M:S3Lite.S3Client.CombineGatewayPath(System.String,System.String)">
+        <member name="P:S3Lite.S3Client.Executor">
             <summary>
-            Combine a gateway base path prefix with the signed upstream path. A leading slash is added to the
-            prefix if missing and a trailing slash is ignored, so "s3", "/s3" and "/s3/" all yield "/s3" + path.
+            Request executor.
             </summary>
-            <param name="basePath">Gateway base path prefix.</param>
-            <param name="signedPath">Signed upstream absolute path (begins with '/').</param>
-            <returns>Combined absolute path.</returns>
         </member>
-        <member name="M:S3Lite.S3Client.BuildRestRequest(System.Net.Http.HttpMethod,System.String,System.String)">
+        <member name="P:S3Lite.S3Client.Errors">
             <summary>
-            Create a RESTful request with standard headers.
+            Error builder.
             </summary>
-            <param name="method">HTTP method.</param>
-            <param name="url">URL.</param>
-            <param name="contentType">Content type.</param>
-            <returns>RestRequest.</returns>
         </member>
-        <member name="M:S3Lite.S3Client.BuildRestResponse(RestWrapper.RestRequest,System.Byte[],System.Threading.CancellationToken,S3Lite.OperationScope)">
+        <member name="T:S3Lite.S3ErrorBuilder">
             <summary>
-            Construct an authorization header (if credentials are configured) and submit RESTful request to retrieve a response.
-            When no credentials are configured, the request is sent without signing (anonymous access mode).
-            The payload is hashed and included in the SigV4 signature.
+            Builds the WebException thrown for failed S3 requests, parsing the S3 Error document when present.
+            Thread safe when the owning client's Logger and Serializer are.
             </summary>
-            <param name="req">RestRequest.</param>
-            <param name="data">Byte array containing data.</param>
-            <param name="token">Cancellation token.</param>
-            <param name="operation">Telemetry scope for the calling operation, may be null.</param>
-            <returns>RestResponse.</returns>
         </member>
-        <member name="M:S3Lite.S3Client.BuildRestResponse(RestWrapper.RestRequest,System.IO.Stream,System.Int64,System.Threading.CancellationToken,S3Lite.OperationScope)">
+        <member name="M:S3Lite.S3ErrorBuilder.#ctor(S3Lite.S3Client)">
             <summary>
-            Construct an authorization header (if credentials are configured) and submit RESTful request with a streamed body.
-            Exactly contentLength bytes are read from the stream, starting at its current position, and sent without buffering.
-            The payload is signed as UNSIGNED-PAYLOAD so the stream is read only once.
+            Instantiate.
             </summary>
-            <param name="req">RestRequest.</param>
-            <param name="data">Readable stream containing the request body.</param>
-            <param name="contentLength">Number of bytes to send from the stream.</param>
-            <param name="token">Cancellation token.</param>
-            <param name="operation">Telemetry scope for the calling operation, may be null.</param>
-            <returns>RestResponse.</returns>
+            <param name="client">Owning client.</param>
         </member>
-        <member name="M:S3Lite.S3Client.Sha256(System.IO.Stream)">
+        <member name="M:S3Lite.S3ErrorBuilder.Build(System.Nullable{System.Int32},System.String,System.String,System.String)">
             <summary>
-            Generate a SHA256 hash for a stream.
+            Build a WebException for a failed request.  Data keys: StatusCode, URL, RequestBody, ResponseBody, and when
+            present in the S3 Error document, Key, VersionId, RequestId, Resource, and ErrorCode.
             </summary>
-            <param name="stream">Stream.</param>
+            <param name="statusCode">HTTP status code.  When null (no response), a WebException is thrown instead of returned.</param>
+            <param name="url">Request URL.</param>
+            <param name="reqBody">Request body, may be null.</param>
+            <param name="respBody">Response body, may be null.</param>
+            <returns>WebException.</returns>
+        </member>
+        <member name="T:S3Lite.S3Hashing">
+            <summary>
+            Hashing and hex helpers used for request signing and integrity headers.
+            Thread safe: every method is stateless.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3Hashing.Sha256(System.IO.Stream)">
+            <summary>
+            Generate a SHA-256 hash for a stream.  A seekable stream is rewound before and after hashing.
+            A null stream hashes as empty.
+            </summary>
+            <param name="stream">Stream, may be null.</param>
             <returns>Hash.</returns>
         </member>
-        <member name="M:S3Lite.S3Client.Sha256(System.Byte[])">
+        <member name="M:S3Lite.S3Hashing.Sha256(System.Byte[])">
             <summary>
-            Generate a SHA256 hash for a byte array.
+            Generate a SHA-256 hash for a byte array.  A null array hashes as empty.
             </summary>
-            <param name="data">Byte array.</param>
+            <param name="data">Byte array, may be null.</param>
             <returns>Hash.</returns>
         </member>
-        <member name="M:S3Lite.S3Client.Md5Base64(System.Byte[])">
+        <member name="M:S3Lite.S3Hashing.Md5Base64(System.Byte[])">
             <summary>
             Generate a base64-encoded MD5 digest for a byte array, suitable for the Content-MD5 header.
             </summary>
-            <param name="data">Byte array.</param>
+            <param name="data">Byte array, may be null.</param>
             <returns>Base64-encoded MD5 digest.</returns>
+        </member>
+        <member name="M:S3Lite.S3Hashing.ToHex(System.Byte[])">
+            <summary>
+            Convert bytes to an uppercase hex string.
+            </summary>
+            <param name="bytes">Bytes.</param>
+            <returns>Hex string.</returns>
+        </member>
+        <member name="M:S3Lite.S3Hashing.FromHex(System.String)">
+            <summary>
+            Convert a hex string to bytes.
+            </summary>
+            <param name="hex">Hex string with an even number of characters.</param>
+            <returns>Bytes.</returns>
         </member>
         <member name="T:S3Lite.S3LiteTelemetry">
             <summary>
@@ -2209,6 +2289,14 @@
             <param name="cancellationToken">Cancellation token.</param>
             <returns>Number of bytes read; zero at the end of the object.</returns>
         </member>
+        <member name="M:S3Lite.S3ObjectStream.ReadAsync(System.Memory{System.Byte},System.Threading.CancellationToken)">
+            <summary>
+            Read bytes from the object asynchronously.
+            </summary>
+            <param name="buffer">Buffer.</param>
+            <param name="cancellationToken">Cancellation token.</param>
+            <returns>Number of bytes read; zero at the end of the object.</returns>
+        </member>
         <member name="M:S3Lite.S3ObjectStream.Flush">
             <summary>
             No-op.
@@ -2247,6 +2335,244 @@
             Record a failure that happened while consuming the stream (for example writing to a destination).
             </summary>
             <param name="e">Exception.</param>
+        </member>
+        <member name="T:S3Lite.S3QueryString">
+            <summary>
+            Ordered set of query parameters for an S3 request URL.  Names and values are percent-encoded
+            (RFC 3986, UTF-8) when rendered, matching the canonical query string used by SigV4.
+            Not thread safe.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3QueryString.Count">
+            <summary>
+            Number of parameters.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3QueryString.Add(System.String,System.String)">
+            <summary>
+            Add a parameter with a value.  Null or empty values are skipped.
+            </summary>
+            <param name="name">Parameter name.</param>
+            <param name="value">Parameter value, unencoded.</param>
+            <returns>This instance.</returns>
+        </member>
+        <member name="M:S3Lite.S3QueryString.AddFlag(System.String)">
+            <summary>
+            Add a value-less parameter, for example the uploads or delete subresource.
+            </summary>
+            <param name="name">Parameter name.</param>
+            <returns>This instance.</returns>
+        </member>
+        <member name="M:S3Lite.S3QueryString.ToString">
+            <summary>
+            Render the query string, including the leading question mark, or an empty string when there are no parameters.
+            </summary>
+            <returns>Query string.</returns>
+        </member>
+        <member name="T:S3Lite.S3RequestExecutor">
+            <summary>
+            Builds, signs, sends, and classifies S3 requests for the API classes, including telemetry and logging.
+            Thread safe for concurrent requests: no per-request state is kept on the instance.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.#ctor(S3Lite.S3Client)">
+            <summary>
+            Instantiate.
+            </summary>
+            <param name="client">Owning client.</param>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.ExecuteAsync``1(S3Lite.S3RequestOptions,System.Func{RestWrapper.RestResponse,S3Lite.OperationScope,``0},System.Func{``0},System.Threading.CancellationToken)">
+            <summary>
+            Send a request inside an operation scope and classify the response.  2xx responses are passed to
+            <paramref name="onSuccess"/>; a 404 is passed to <paramref name="onNotFound"/> when supplied; any other status
+            throws a WebException built from the S3 Error document.  The response is disposed before returning.
+            </summary>
+            <typeparam name="T">Result type.</typeparam>
+            <param name="options">Request description.</param>
+            <param name="onSuccess">Produces the result from a 2xx response.  Runs before the operation is marked successful.</param>
+            <param name="onNotFound">Produces the result for a 404 response, or null to treat 404 as an error.</param>
+            <param name="token">Cancellation token.</param>
+            <returns>Result.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.ReadResponse``1(S3Lite.OperationScope,System.Func{``0})">
+            <summary>
+            Read or parse a response body inside the response telemetry stage.
+            </summary>
+            <typeparam name="T">Result type.</typeparam>
+            <param name="op">Operation scope, may be null.</param>
+            <param name="read">Reads the body.</param>
+            <returns>Result.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.CreateRequest(S3Lite.S3RequestOptions)">
+            <summary>
+            Create a RestRequest from a request description.  The caller's headers are copied into a new collection
+            so the caller's collection is never modified and can be reused across requests.
+            </summary>
+            <param name="options">Request description.</param>
+            <returns>RestRequest; the caller must dispose it.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.SendAsync(RestWrapper.RestRequest,S3Lite.S3RequestOptions,System.Threading.CancellationToken,S3Lite.OperationScope)">
+            <summary>
+            Send a request built by <see cref="M:S3Lite.S3RequestExecutor.CreateRequest(S3Lite.S3RequestOptions)"/> using the body described by the options.
+            </summary>
+            <param name="req">Request.</param>
+            <param name="options">Request description.</param>
+            <param name="token">Cancellation token.</param>
+            <param name="op">Operation scope, may be null.</param>
+            <returns>Response, or null when no response was received.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.BuildRestRequest(System.Net.Http.HttpMethod,System.String,System.String)">
+            <summary>
+            Create a RESTful request with standard headers.
+            </summary>
+            <param name="method">HTTP method.</param>
+            <param name="url">URL.</param>
+            <param name="contentType">Content type.</param>
+            <returns>RestRequest.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.BuildRestResponse(RestWrapper.RestRequest,System.Byte[],System.Threading.CancellationToken,S3Lite.OperationScope)">
+            <summary>
+            Sign (when credentials are configured) and send a request with a byte array body.
+            The payload is hashed and included in the SigV4 signature.
+            </summary>
+            <param name="req">RestRequest.</param>
+            <param name="data">Body, may be null.</param>
+            <param name="token">Cancellation token.</param>
+            <param name="operation">Telemetry scope for the calling operation, may be null.</param>
+            <returns>RestResponse.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.BuildRestResponse(RestWrapper.RestRequest,System.IO.Stream,System.Int64,System.Threading.CancellationToken,S3Lite.OperationScope)">
+            <summary>
+            Sign (when credentials are configured) and send a request with a streamed body.  Exactly
+            <paramref name="contentLength"/> bytes are read from the stream, starting at its current position, without buffering.
+            The payload is signed as UNSIGNED-PAYLOAD so the stream is read only once.
+            </summary>
+            <param name="req">RestRequest.</param>
+            <param name="data">Readable stream containing the request body.</param>
+            <param name="contentLength">Number of bytes to send from the stream.</param>
+            <param name="token">Cancellation token.</param>
+            <param name="operation">Telemetry scope for the calling operation, may be null.</param>
+            <returns>RestResponse.</returns>
+        </member>
+        <member name="M:S3Lite.S3RequestExecutor.CopyHeaders(System.Collections.Specialized.NameValueCollection)">
+            <summary>
+            Copy a header collection, preserving repeated values.  Returns an empty case-insensitive collection for null.
+            </summary>
+            <param name="source">Source headers, may be null.</param>
+            <returns>New collection.</returns>
+        </member>
+        <member name="T:S3Lite.S3RequestOptions">
+            <summary>
+            Describes one S3 request for <see cref="T:S3Lite.S3RequestExecutor"/>: the operation, target, headers, and body.
+            Not thread safe; create one per request.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Operation">
+            <summary>
+            Telemetry operation name, from <see cref="T:S3Lite.S3LiteTelemetryNames"/>.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Method">
+            <summary>
+            HTTP method.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Url">
+            <summary>
+            Request URL.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Bucket">
+            <summary>
+            Bucket, may be null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Key">
+            <summary>
+            Key, may be null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Headers">
+            <summary>
+            Caller-supplied headers.  Copied into the request; never modified.  May be null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.RequiredHeaders">
+            <summary>
+            Headers set by S3Lite, applied after the caller's headers.  May be null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.ContentType">
+            <summary>
+            Content type, may be null.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Data">
+            <summary>
+            Body as bytes, may be null.  Ignored when <see cref="P:S3Lite.S3RequestOptions.Stream"/> is set.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.Stream">
+            <summary>
+            Body as a stream, may be null.  Exactly <see cref="P:S3Lite.S3RequestOptions.ContentLength"/> bytes are read from its current position.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.ContentLength">
+            <summary>
+            Number of bytes to send from <see cref="P:S3Lite.S3RequestOptions.Stream"/>.
+            </summary>
+        </member>
+        <member name="P:S3Lite.S3RequestOptions.LogHeader">
+            <summary>
+            Prefix for log messages, for example "[S3Object] Write ".
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3RequestOptions.#ctor(System.String,System.Net.Http.HttpMethod,System.String)">
+            <summary>
+            Instantiate.
+            </summary>
+            <param name="operation">Telemetry operation name.</param>
+            <param name="method">HTTP method.</param>
+            <param name="url">Request URL.</param>
+        </member>
+        <member name="T:S3Lite.S3UrlBuilder">
+            <summary>
+            Builds request URLs from the client's request style, protocol, hostname, port, and region.
+            Thread safe for concurrent reads of the owning client's settings.
+            </summary>
+        </member>
+        <member name="M:S3Lite.S3UrlBuilder.#ctor(S3Lite.S3Client)">
+            <summary>
+            Instantiate.
+            </summary>
+            <param name="client">Owning client.</param>
+        </member>
+        <member name="M:S3Lite.S3UrlBuilder.Build(System.String,System.String,System.String)">
+            <summary>
+            Build a URL for the service root, a bucket, or an object, with an optional version ID query parameter.
+            </summary>
+            <param name="bucket">Bucket, or null for the service root.</param>
+            <param name="key">Key, or null for the bucket.</param>
+            <param name="versionId">Version ID, or null.</param>
+            <returns>URL.</returns>
+        </member>
+        <member name="M:S3Lite.S3UrlBuilder.BuildWithQuery(System.String,System.String,S3Lite.S3QueryString)">
+            <summary>
+            Build a URL for the service root, a bucket, or an object, with query parameters.
+            </summary>
+            <param name="bucket">Bucket, or null for the service root.</param>
+            <param name="key">Key, or null for the bucket.</param>
+            <param name="query">Query parameters, or null.</param>
+            <returns>URL.</returns>
+        </member>
+        <member name="M:S3Lite.S3UrlBuilder.CombineGatewayPath(System.String,System.String)">
+            <summary>
+            Combine a gateway base path prefix with the signed upstream path.  A leading slash is added to the
+            prefix if missing and a trailing slash is ignored, so "s3", "/s3" and "/s3/" all yield "/s3" + path.
+            </summary>
+            <param name="basePath">Gateway base path prefix.</param>
+            <param name="signedPath">Signed upstream absolute path (begins with '/').</param>
+            <returns>Combined absolute path.</returns>
         </member>
         <member name="T:S3Lite.SerializationHelper">
             <summary>
@@ -2314,20 +2640,25 @@
         <member name="T:S3Lite.ServiceApis">
             <summary>
             Amazon S3 service APIs.
+            Thread safe: methods may be called concurrently.  Caller-supplied header collections are copied and never modified.
             </summary>
         </member>
         <member name="M:S3Lite.ServiceApis.#ctor(S3Lite.S3Client)">
             <summary>
             Instantiate.
             </summary>
+            <param name="client">S3 client.</param>
+            <exception cref="T:System.ArgumentNullException">Thrown when <paramref name="client"/> is null.</exception>
         </member>
         <member name="M:S3Lite.ServiceApis.ListBucketsAsync(System.Collections.Specialized.NameValueCollection,System.Threading.CancellationToken)">
             <summary>
             List buckets.
             </summary>
-            <param name="headers">Additional headers to add to the request.</param>
+            <param name="headers">Additional headers to add to the request, or null.</param>
             <param name="token">Cancellation token.</param>
             <returns>List my buckets result.</returns>
+            <exception cref="T:System.Net.WebException">Thrown when the request fails or no response is received.</exception>
+            <exception cref="T:System.OperationCanceledException">Thrown when <paramref name="token"/> is canceled.</exception>
         </member>
         <member name="T:S3Lite.SignatureVersionEnum">
             <summary>
@@ -2396,6 +2727,11 @@
         <member name="M:S3Lite.TelemetrySettings.#ctor">
             <summary>
             Instantiate with defaults (enabled, metrics and traces on, propagation on, object keys off).
+            </summary>
+        </member>
+        <member name="T:S3Lite.XmlWriterExtended">
+            <summary>
+            XmlWriter wrapper that always writes full end elements instead of self-closing tags.
             </summary>
         </member>
     </members>

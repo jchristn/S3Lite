@@ -62,15 +62,16 @@ Both MinIO and Less3 implement all of the calls above (Less3: `S3_API.md`, "Mult
 | Errors | Keep `WebException` with the existing `Data` keys (`StatusCode`, `ErrorCode`, `URL`, ...) for consistency with every other S3Lite API. A new exception type would be inconsistent; changing existing APIs to custom exceptions would be breaking. Document all thrown types with `<exception>` tags. |
 | Overload naming | Distinct method names (`UploadAsync`, `UploadFileAsync`, `UploadFromFactoryAsync`) instead of overloads, because `UploadAsync(b, k, null, n)` would be ambiguous between `Stream` and `Func<Stream>`. Same reasoning as `GetToStreamAsync` in v1.4.0. |
 | Telemetry | One `S3 <Operation>` span per HTTP call (as today), plus a parent `S3 MultipartUpload` span from `UploadAsync`/`UploadFileAsync`/`UploadFromFactoryAsync`. |
-| Style | No `var`, no tuples, explicit types, one class or enum per file, usings inside the namespace. |
+| API placement | A new `MultipartApis` class exposed as `S3Client.Multipart`, alongside `Service`, `Bucket`, and `Object`. Putting nine more methods on `ObjectApis` (747 lines today) would make it a god file (section 6, S19). The orchestration lives in an internal `MultipartUploader`. |
+| Style | No `var`, no tuples, explicit types, one class or enum per file, usings inside the namespace, no partial classes, no god files. |
 
 ---
 
 ## 4. Public API (additive)
 
-All signatures use explicit types. Every method validates arguments with guard clauses, accepts a `CancellationToken`, uses `ConfigureAwait(false)`, and documents its exceptions.
+All new calls are on `client.Multipart` (`MultipartApis`). All signatures use explicit types. Every method validates arguments with guard clauses, accepts a `CancellationToken`, uses `ConfigureAwait(false)`, and documents its exceptions.
 
-### 4.1 `ObjectApis`: low-level calls
+### 4.1 `MultipartApis`: low-level calls
 
 ```csharp
 Task<string> CreateMultipartUploadAsync(
@@ -106,7 +107,7 @@ Task<ListPartsResult> ListPartsAsync(
 - `UploadPartAsync` reads exactly `contentLength` bytes from the stream's current position (reusing `BoundedReadStream`), never disposes the stream, and returns the part number and ETag.
 - `CompleteMultipartUploadAsync` sorts parts by part number, rejects duplicates and empty lists, and throws `WebException` when a `200` response carries an `<Error>` body.
 
-### 4.2 `ObjectApis`: high-level calls
+### 4.2 `MultipartApis`: high-level calls
 
 ```csharp
 Task<UploadResult> UploadAsync(
@@ -134,7 +135,7 @@ Task<UploadResult> UploadFromFactoryAsync(
 - `UploadFromFactoryAsync`: each call to the factory must return a new readable, **seekable** stream over the same content; S3Lite seeks it to the part offset and disposes it after the part. Validated on first use (`ArgumentException` if not seekable/readable).
 - `UploadFileAsync` opens one `FileStream` per in-flight part (`FileShare.Read`, async I/O) and uses the file length.
 
-### 4.3 `BucketApis`
+### 4.3 `MultipartApis`: bucket-scoped listing
 
 ```csharp
 Task<ListMultipartUploadsResult> ListMultipartUploadsAsync(
@@ -195,7 +196,7 @@ A repository-wide pass over **library and test code**, done before the feature w
 |---|---|---|---|
 | S1 | Namespace first, usings inside it | 12 files have usings outside the namespace: `ApiObjects/Bucket.cs`, `ApiObjects/Buckets.cs`, `ApiObjects/ListAllMyBucketsResult.cs`, `Constants.cs`, `DebugSettings.cs`, `GatewayConfig.cs`, `Helpers.cs`, `ProtocolEnum.cs`, `RequestStyleEnum.cs`, `SerializationHelper.cs`, `ServiceApis.cs`, `SignatureVersionEnum.cs` | Move usings inside the namespace. |
 | S2 | System usings first, alphabetical, then others alphabetical | Not verified everywhere | Normalize in every file. |
-| S3 | One class or enum per file | `SerializationHelper.cs` (helper plus 5 nested converter classes); `Test.Shared/S3LiteTestStreams.cs` (3 classes) | Move each converter to its own internal file; split the test streams into `S3LiteHashingWriteStream.cs`, `S3LiteFailingWriteStream.cs`, `S3LiteNonSeekableStream.cs`. The partial `S3LiteTestSuites` class spread across files stays as is. |
+| S3 | One class or enum per file | `SerializationHelper.cs` (helper plus 5 nested converter classes); `Test.Shared/S3LiteTestStreams.cs` (3 classes) | Move each converter to its own internal file; split the test streams into `S3LiteHashingWriteStream.cs`, `S3LiteFailingWriteStream.cs`, `S3LiteNonSeekableStream.cs`. |
 | S4 | Nullable reference types enabled | Enabled in test projects, not in `S3Lite.csproj` | Enable `<Nullable>enable</Nullable>` for all four target frameworks, annotate the public API, document nullability in XML comments, and resolve every warning. For `netstandard2.0`, avoid attributes it lacks (or add internal polyfills). Runtime behavior is unchanged; note the annotations in the CHANGELOG. |
 | S5 | `<exception>` tags on public methods | Only 3 library files have any | Add `<exception>` tags to every public method (`ArgumentNullException`, `ArgumentException`, `ArgumentOutOfRangeException`, `WebException`, `EndOfStreamException`, `IOException`, `OperationCanceledException`, `ObjectDisposedException` as applicable). |
 | S6 | Document defaults, minimums, maximums, and thread safety | Partial | Add to every configurable property (`S3Client`, `TelemetrySettings`, `GatewayConfig`, `DebugSettings`, `MultipartUploadOptions`) and thread-safety notes to `S3Client`, `S3ObjectStream`, and the new types. |
@@ -210,6 +211,9 @@ A repository-wide pass over **library and test code**, done before the feature w
 | S15 | Build free of errors and warnings | 0 warnings today | Must remain 0 across all target frameworks after enabling nullable. |
 | S16 | README accuracy | Reviewed for v1.4.0 | Re-review end to end at the end of the work. |
 | S17 | Dispose pattern | `S3ObjectStream`, `BoundedReadStream` follow it | Apply to new disposable types; call `base.Dispose(disposing)`. |
+
+| S18 | No partial classes (maintainer directive, 2026-12-06) | `S3LiteTestSuites` is one `partial` class across 6 files (`S3LiteTestSuites.cs`, `.Assertions.cs`, `.Guards.cs`, `.Streaming.cs`, `.Synthetic.cs`, `.Telemetry.cs`) | Replace with independent static classes, one per file: `S3LiteTestSuites` (registry only: builds the suite list), `S3LiteAssert`, `S3LiteTestHelpers`, `S3LiteLiveTests`, `S3LiteGuardTests`, `S3LiteInternalSurfaceTests`, `S3LiteSyntheticHarness`, `S3LiteSyntheticBucketTests`, `S3LiteSyntheticObjectTests`, `S3LiteSyntheticGatewayTests`, `S3LiteSyntheticServiceTests`, `S3LiteStreamingUploadTests`, `S3LiteStreamingDownloadTests`, `S3LiteStreamingInternalTests`, `S3LiteTelemetryTests`, plus the new multipart test classes. Suite IDs, case IDs, and case counts stay identical (compare the Touchstone results before and after). Add a check to the pre-commit greps: `git grep -n "partial class"` must return nothing. |
+| S19 | No god files (maintainer directive, 2026-12-06) | `Test.Shared/S3LiteSyntheticServer.cs` 1454 lines, `S3LiteTestSuites.Synthetic.cs` 1126, `S3Client.cs` 1061, `S3LiteTestSuites.Streaming.cs` 896, `ObjectApis.cs` 747, `S3LiteTestSuites.Telemetry.cs` 709 | Rule: each file has one responsibility and stays under about 500 lines. Pure data files are exempt (`ApiObjects/ErrorCode.cs`, a documented enum). Splits: **`S3Client.cs`** keeps configuration and the fluent `With*` methods; request building (`BuildUrl`, `CombineGatewayPath`, `BuildRestRequest`) and sending (`BuildRestResponse`, signing, trace injection) move to an internal `S3RequestExecutor`; error construction (`WebExceptionBuilder`, status messages) to an internal `S3ErrorBuilder`; hashing and hex helpers to an internal `S3Hashing`. **`ObjectApis.cs`** must not grow: multipart goes to `MultipartApis`, and repeated request and telemetry boilerplate is factored into the executor if that brings it under the limit. **`S3LiteSyntheticServer.cs`** becomes a host (listener, dispatch, seeding) plus `S3LiteSyntheticStore` (state), `S3LiteSyntheticSignatureValidator`, `S3LiteSyntheticResponder` (XML and error responses), and one handler class each for service, bucket, object, and multipart requests. **Test suites**: see S18. Re-measure with `wc -l` at the end of Phase 1 and Phase 7. |
 
 Out of scope for this pass (would be breaking or are architecture rules): converting `WebException` to custom exception types, the Result pattern, renaming public members, multitenancy, RBAC.
 
@@ -283,7 +287,7 @@ Also watch for Less3 differences in multipart behavior (minimum part size enforc
 
 ## 8. Documentation
 
-- **README.md:** "New in v1.5.0" section; a "Multipart Uploads" section (when to use `UploadAsync` vs `WriteAsync`, sequential default, opt-in parallelism with file/factory sources and the memory implications, options table with defaults and limits, progress, abort-on-failure behavior, no retries, low-level API example for resumable uploads, a bucket lifecycle rule recommendation for incomplete uploads); update "Common Operations", "Key Client Properties" if needed, and the testing section (new suites, Docker validation). Fix the em-dash (S9). Full accuracy review.
+- **README.md:** exactly one "New in {version}" section, for v1.5.0. Remove the existing "New in v1.4.0", "v1.3.1", "v1.3.0", "v1.2.3", and "v1.2.0" sections (all are already covered in CHANGELOG.md, which "Version History" links to); a "Multipart Uploads" section (when to use `UploadAsync` vs `WriteAsync`, sequential default, opt-in parallelism with file/factory sources and the memory implications, options table with defaults and limits, progress, abort-on-failure behavior, no retries, low-level API example for resumable uploads, a bucket lifecycle rule recommendation for incomplete uploads); update "Common Operations", "Key Client Properties" if needed, and the testing section (new suites, Docker validation). Fix the em-dash (S9). Full accuracy review.
 - **CHANGELOG.md:** v1.5.0 entry listing new APIs, the header-copy and `versionId` encoding fixes, nullable annotations, style changes, dependency updates, and test additions with the new case count.
 - **TELEMETRY.md:** new operations, the parent span, the new metrics, API-to-operation mapping.
 - **Assets/grafana/s3lite-client.json:** add the multipart operations to operation panels and variables, plus panels for the part counter and part-size histogram.
@@ -294,7 +298,7 @@ Also watch for Less3 differences in multipart behavior (minimum part size enforc
 
 ## 9. Phases and checklist
 
-Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build with 0 warnings, run the synthetic suites, and grep for `var`, tuples, and em-dashes.
+Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build with 0 warnings, run the synthetic suites, and grep for `var`, tuples, `partial class`, and em-dashes, and check file lengths.
 
 ### Phase 0: Setup
 - [ ] Branch `feature/v1.5.0` from `main` (done when this plan was written).
@@ -302,7 +306,8 @@ Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build w
 - [ ] Baseline: run all hosts and record the test count.
 
 ### Phase 1: Code style pass (section 6)
-- [ ] S1 to S17, library and tests. Enable nullable in the library and reach 0 warnings.
+- [ ] S1 to S19, library and tests (S18 and S19 are structural: do them first, and verify the suite IDs, case IDs, and counts are unchanged).
+- [ ] S1 to S17 remaining items. Enable nullable in the library and reach 0 warnings.
 - [ ] Stop tracking `src/S3Lite/S3Lite.xml` (section 5, item 7) and verify the package contents.
 - [ ] All existing tests pass; no public API changes (compare the public surface before and after, for example with a reflection dump of public types and members).
 
@@ -348,7 +353,7 @@ Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build w
 ## 10. Definition of done
 
 - All new APIs implemented with full XML documentation and `<exception>` tags; no breaking changes.
-- Repository compliant with `CODE_STYLE.md` (section 6), 0 build warnings on all target frameworks, nullable enabled in the library.
+- Repository compliant with `CODE_STYLE.md` (section 6), with no partial classes and no file over about 500 lines except documented data files, 0 build warnings on all target frameworks, nullable enabled in the library.
 - All synthetic suites pass on both frameworks and all hosts; MinIO passes fully; Less3 passes except any documented, independently reproduced Less3 defect.
 - README, CHANGELOG, TELEMETRY.md, Grafana dashboard, and package metadata updated and accurate.
 - This plan moved to `archive/`; `feature/v1.5.0` merged to `main`; S3Lite 1.5.0 package and symbols published from the merged commit; `main` pushed.

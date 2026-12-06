@@ -1,11 +1,11 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Text;
-using System.Threading.Tasks;
-
-namespace S3Lite
+﻿namespace S3Lite
 {
+    using System;
+    using System.Collections.Generic;
+    using System.Linq;
+    using System.Text;
+    using System.Threading.Tasks;
+
     internal static class Constants
     {
         internal static string DatestampFormatCompact = "yyyyMMdd";
@@ -30,7 +30,21 @@ namespace S3Lite
 
         internal static string ContentTypeXml = "application/xml";
 
-        internal static string QueryParameterDelete = "?delete";
+        internal static string QueryDelete = "delete";
+        internal static string QueryVersionId = "versionId";
+        internal static string QueryListType = "list-type";
+        internal static string QueryMaxKeys = "max-keys";
+        internal static string QueryPrefix = "prefix";
+        internal static string QueryMarker = "marker";
+        internal static string QueryContinuationToken = "continuation-token";
+        internal static string QueryUploads = "uploads";
+        internal static string QueryUploadId = "uploadId";
+        internal static string QueryPartNumber = "partNumber";
+        internal static string QueryPartNumberMarker = "part-number-marker";
+        internal static string QueryMaxParts = "max-parts";
+        internal static string QueryKeyMarker = "key-marker";
+        internal static string QueryUploadIdMarker = "upload-id-marker";
+        internal static string QueryMaxUploads = "max-uploads";
 
         internal static string UrlPatternPathStyle = "{protocol}://{hostname}:{port}/{bucket}/{key}";
         internal static string UrlPatternVirtualHosted = "{protocol}://{bucket}.{service}.{region}.{hostname}:{port}/{key}";

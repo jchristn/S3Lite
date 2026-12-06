@@ -826,10 +826,10 @@ namespace Test.Shared
         {
             S3Client client = new S3Client();
 
-            using (RestWrapper.RestRequest request = client.BuildRestRequest(HttpMethod.Put, "http://127.0.0.1:9/bucket/key"))
+            using (RestWrapper.RestRequest request = client.Executor.BuildRestRequest(HttpMethod.Put, "http://127.0.0.1:9/bucket/key"))
             {
-                await AssertThrowsAsync<ArgumentNullException>(() => client.BuildRestResponse(request, (Stream)null!, 1)).ConfigureAwait(false);
-                await AssertThrowsAsync<ArgumentOutOfRangeException>(() => client.BuildRestResponse(request, new MemoryStream(), -1)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentNullException>(() => client.Executor.BuildRestResponse(request, (Stream)null!, 1)).ConfigureAwait(false);
+                await AssertThrowsAsync<ArgumentOutOfRangeException>(() => client.Executor.BuildRestResponse(request, new MemoryStream(), -1)).ConfigureAwait(false);
             }
 
             AssertEqual("UNSIGNED-PAYLOAD", Constants.UnsignedPayload, "unsigned payload literal");

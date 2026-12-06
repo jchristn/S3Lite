@@ -1,13 +1,13 @@
 ﻿namespace Test.S3Compatible
 {
     using System;
-    using System.Net.NetworkInformation;
     using System.Net.Http;
+    using System.Net.NetworkInformation;
     using System.Text;
+    using GetSomeInput;
     using RestWrapper;
     using S3Lite;
     using S3Lite.ApiObjects;
-    using GetSomeInput;
 
     static class Program
     {

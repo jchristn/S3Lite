@@ -881,7 +881,7 @@ namespace Test.Shared
                 // signature is bound to; the gateway is expected to strip BasePath to recover it before forwarding.
                 S3Client reference = new S3Client();
                 configureUpstream(reference);
-                string upstreamPathAndQuery = new Uri(reference.BuildUrl(_SyntheticBucketName, _SyntheticHelloKey, null)).PathAndQuery;
+                string upstreamPathAndQuery = new Uri(reference.Urls.Build(_SyntheticBucketName, _SyntheticHelloKey, null)).PathAndQuery;
 
                 // The synthetic server resolves the bucket from the path; with BasePath prefixed it sees a
                 // "proxy" bucket and 404s as a path-routing endpoint would. That is expected - this verifies how
@@ -894,7 +894,7 @@ namespace Test.Shared
                     server.LastHostHeader,
                     "The gateway should receive Host set to the gateway host.");
                 AssertEqual(
-                    S3Client.CombineGatewayPath(basePath, upstreamPathAndQuery),
+                    S3UrlBuilder.CombineGatewayPath(basePath, upstreamPathAndQuery),
                     server.LastRawPathAndQuery,
                     "The sent path must be the signed upstream path prefixed with BasePath.");
 
@@ -909,13 +909,13 @@ namespace Test.Shared
                 // Encoding round-trip: a key with a space must survive the BasePath rewrite byte-for-byte, so the
                 // gateway can strip the prefix and hand the upstream a path that still matches the signature.
                 const string spaceKey = "folder/file with spaces.txt";
-                string upstreamSpacePathAndQuery = new Uri(reference.BuildUrl(_SyntheticBucketName, spaceKey, null)).PathAndQuery;
+                string upstreamSpacePathAndQuery = new Uri(reference.Urls.Build(_SyntheticBucketName, spaceKey, null)).PathAndQuery;
 
                 await AssertThrowsAsync<WebException>(
                     () => client.Object.GetAsync(_SyntheticBucketName, spaceKey, token: cancellationToken)).ConfigureAwait(false);
 
                 AssertEqual(
-                    S3Client.CombineGatewayPath(basePath, upstreamSpacePathAndQuery),
+                    S3UrlBuilder.CombineGatewayPath(basePath, upstreamSpacePathAndQuery),
                     server.LastRawPathAndQuery,
                     "BasePath prefixing must preserve the percent-encoding of the upstream path.");
             }
@@ -961,7 +961,7 @@ namespace Test.Shared
 
                 S3Client reference = new S3Client();
                 configureUpstream(reference);
-                string upstreamPathAndQuery = new Uri(reference.BuildUrl(_SyntheticBucketName, _SyntheticFolderKeyOne, null)).PathAndQuery;
+                string upstreamPathAndQuery = new Uri(reference.Urls.Build(_SyntheticBucketName, _SyntheticFolderKeyOne, null)).PathAndQuery;
 
                 await AssertThrowsAsync<WebException>(
                     () => client.Object.GetAsync(_SyntheticBucketName, _SyntheticFolderKeyOne, token: cancellationToken)).ConfigureAwait(false);

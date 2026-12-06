@@ -1,10 +1,10 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using System.Xml.Serialization;
-
-namespace S3Lite.ApiObjects
+﻿namespace S3Lite.ApiObjects
 {
+    using System;
+    using System.Collections.Generic;
+    using System.Text;
+    using System.Xml.Serialization;
+
     /// <summary>
     /// Amazon S3 bucket.
     /// </summary>

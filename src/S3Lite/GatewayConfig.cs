@@ -1,7 +1,7 @@
-using System;
-
 namespace S3Lite
 {
+    using System;
+
     /// <summary>
     /// Settings for routing requests through an intermediate reverse proxy / gateway while the SigV4 signature
     /// stays bound to the upstream endpoint described by <see cref="S3Client.Hostname" />.

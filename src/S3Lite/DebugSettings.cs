@@ -1,7 +1,7 @@
-﻿using System;
-
-namespace S3Lite
+﻿namespace S3Lite
 {
+    using System;
+
     /// <summary>
     /// Debug settings.
     /// </summary>
