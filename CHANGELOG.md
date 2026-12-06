@@ -1,5 +1,34 @@
 # Changelog
 
+## v1.5.0 - 2026-12-06
+
+Multipart uploads ([#1](https://github.com/jchristn/S3Lite/issues/1)). Backward compatible apart from the behavior fixes listed below.
+
+- Added `S3Client.Multipart` (`MultipartApis`):
+  - `UploadAsync(bucket, key, Stream, contentLength, ...)`: uploads from any readable stream, including non-seekable ones, one part at a time
+  - `UploadFileAsync(bucket, key, filePath, ...)` and `UploadFromFactoryAsync(bucket, key, Func<Stream>, contentLength, ...)`: also support parallel parts through `MaxConcurrentParts`
+  - Objects at or below `MultipartThreshold` (16 MiB) are sent with one PUT; larger ones are split into parts, with the part size grown automatically to stay within 10,000 parts
+  - On failure or cancellation, in-flight parts are canceled and the upload is aborted (`AbortOnFailure`, `AbortTimeout`); the original exception is rethrown with `Data["UploadId"]`, plus `Data["AbortException"]` if the abort failed. No retries
+  - Progress through `IProgress<MultipartUploadProgress>`; results through `UploadResult`
+  - Low-level calls: `CreateMultipartUploadAsync`, `UploadPartAsync`, `CompleteMultipartUploadAsync` (detects an `<Error>` document returned with HTTP 200), `AbortMultipartUploadAsync`, `ListPartsAsync`, `ListMultipartUploadsAsync`
+  - New types: `MultipartUploadOptions`, `MultipartUploadProgress`, `UploadResult`, and `ApiObjects` `CompletedPart`, `CompleteMultipartUpload`, `CompleteMultipartUploadResult`, `InitiateMultipartUploadResult`, `ListPartsResult`, `Part`, `ListMultipartUploadsResult`, `MultipartUpload`
+- Telemetry: operations `CreateMultipartUpload`, `UploadPart`, `CompleteMultipartUpload`, `AbortMultipartUpload`, `ListParts`, `ListMultipartUploads`, and the `S3 MultipartUpload` parent span; metrics `s3lite.client.multipart.parts` and `s3lite.client.multipart.part.size`; span attributes `aws.s3.upload_id`, `aws.s3.part_number`, and `s3lite.multipart.*`. The Grafana dashboard has a new Multipart Uploads row, and TELEMETRY.md has a new alert example
+- Fixes:
+  - Requests with an empty body now send their `Content-Type`; previously it was dropped, so zero-byte objects lost their content type
+  - Caller-supplied header collections are copied for each request instead of being modified (S3Lite previously added `x-amz-date` and `x-amz-content-sha256` to them, which broke signing when one collection was reused)
+  - `versionId` and other query values are now URL-encoded
+  - `WithPort` now validates the port like the `Port` property
+- Changes:
+  - The library now has nullable reference type annotations
+  - `SerializationHelper.DeserializeXml` now throws `InvalidOperationException` instead of returning null when the document deserializes to nothing
+  - XML documentation now covers exceptions, defaults and ranges, and thread safety; `src/S3Lite/S3Lite.xml` is no longer tracked (the package still includes the XML docs for every target framework)
+  - Code style pass: usings inside namespaces, one class per file, the request pipeline extracted from `S3Client`
+- Tests:
+  - Synthetic server: handles requests concurrently, stores multipart parts on disk, and can inject failures (failing part, error on Complete, failing abort, slow parts)
+  - New suites `Multipart-Guards`, `Multipart-Internal`, `Synthetic-Multipart-{Internal,External}`, `Synthetic-Multipart-Large-{Internal,External}` (64 MiB uploads checked for flat memory use), and the live `MultipartLifecycle` suite
+  - New `Test.Automated --docker <minio|less3|all>` runs every suite against MinIO and Less3 in throwaway containers (see README)
+  - 213 -> 281 test cases; validated against MinIO (all pass) and Less3 (all pass except the known Less3 zero-byte object lock defect)
+
 ## v1.4.0 - 2026-12-06
 
 Streaming support for large objects ([#1](https://github.com/jchristn/S3Lite/issues/1)). Backward compatible: every existing API keeps its signature and behavior.

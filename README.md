@@ -20,36 +20,15 @@ S3Lite keeps the surface area small while still covering the core bucket and obj
 - Built-in metrics and traces (BCL `Meter` / `ActivitySource` named `S3Lite`) for Prometheus, Tempo, Grafana, or any OTLP backend, with no exporter dependency
 - Multi-targeted package: `netstandard2.0`, `netstandard2.1`, `net8.0`, and `net10.0`
 
-## New in v1.4.0
+## New in v1.5.0
 
-- Added streaming object APIs so large objects never have to fit in memory:
-  - `Object.WriteAsync(bucket, key, Stream data, long contentLength, ...)` uploads from any readable stream (seekable or not)
-  - `Object.GetStreamAsync(...)` returns an `S3ObjectStream` that reads the object directly from the network
-  - `Object.GetToStreamAsync(..., Stream destination, ...)` copies an object into a stream such as a `FileStream`
-- The existing `byte[]` APIs are unchanged; this is a backward-compatible, additive release
-- Updated `AWSSignatureGenerator` to `1.1.2`, `RestWrapper` to `3.3.3`, `PrettyId` to `2.0.3`, and `System.Diagnostics.DiagnosticSource` to `11.0.0`
-- See [Streaming Large Objects](#streaming-large-objects) and [CHANGELOG.md](CHANGELOG.md)
-
-## New in v1.3.1
-
-- Upgraded `RestWrapper` from `3.2.0` to `3.3.1`; repeated response headers are now preserved as separate values (S3Lite's single-valued header parsing is unchanged)
-- Updated test dependencies (Touchstone `0.2.0`, NUnit `5.0.0`, and related runners)
-
-## New in v1.3.0
-
-- Added built-in observability: a client span per S3 operation with `stage:sign` / `stage:send` / `stage:response` child spans, plus duration, outcome, error-type, in-flight, per-stage, body-size, list, and batch-delete metrics on the `S3Lite` meter
-- Added W3C `traceparent` propagation on outbound requests (unsigned, so SigV4 is unaffected)
-- Added `TelemetrySettings` (`S3Client.Telemetry`, `WithTelemetry`) and the `S3LiteTelemetryNames` constants class
-- Added an importable Grafana dashboard at `Assets/grafana/s3lite-client.json`
-- See [TELEMETRY.md](TELEMETRY.md) for the full catalog
-
-## New in v1.2.3
-
-- Added `Object.DeleteMultipleAsync` for S3 batch delete (`POST /{bucket}?delete`), with keys and `ObjectIdentifier` overloads, quiet mode, and a `DeleteResult` that reports per-object successes and failures
-
-## New in v1.2.0
-
-- Added reverse-proxy / gateway routing via `GatewayConfig` and `S3Client.WithGateway(GatewayConfig)`
+- Added multipart uploads ([#1](https://github.com/jchristn/S3Lite/issues/1)) through `S3Client.Multipart`:
+  - High-level `UploadAsync` (any stream), `UploadFileAsync`, and `UploadFromFactoryAsync`: upload objects up to 5 TiB, one part at a time by default, with opt-in parallel parts, progress reporting, and abort on failure
+  - Low-level `CreateMultipartUploadAsync`, `UploadPartAsync`, `CompleteMultipartUploadAsync`, `AbortMultipartUploadAsync`, `ListPartsAsync`, and `ListMultipartUploadsAsync` for resumable or custom flows
+- Multipart telemetry: a `S3 MultipartUpload` parent span, per-part spans, and part count and part size metrics
+- Fixes: `Content-Type` is now sent on requests with an empty body (including zero-byte objects); caller header collections are copied per request instead of being modified; `versionId` and other query values are now URL-encoded
+- The library now has nullable reference type annotations
+- See [Multipart Uploads](#multipart-uploads) and [CHANGELOG.md](CHANGELOG.md)
 
 ## Installation
 
@@ -362,6 +341,85 @@ using (S3ObjectStream firstMegabyte = await s3.Object.GetStreamAsync("my-bucket"
 }
 ```
 
+## Multipart Uploads
+
+Use `s3.Multipart` for large objects. A single PUT (`Object.WriteAsync`) is limited to 5 GiB and must be restarted from the beginning if it fails; a multipart upload sends the object in parts (up to 10,000 parts; AWS S3 allows objects up to 5 TiB) and only keeps one part's worth of data in flight at a time.
+
+Objects at or below `MultipartThreshold` (16 MiB by default) are sent with a single PUT, so you can call the multipart APIs for every upload.
+
+### Upload a Stream
+
+```csharp
+using (Stream source = GetSomeStream())
+{
+    UploadResult result = await s3.Multipart.UploadAsync("my-bucket", "backups/db.bak", source, knownLength, "application/octet-stream");
+    Console.WriteLine(result.ETag + " in " + result.PartCount + " part(s)");
+}
+```
+
+`UploadAsync` reads the stream once, from its current position, in order, so it works with non-seekable streams (network, pipe, compression). Parts are sent one at a time. S3Lite never closes your stream.
+
+### Upload a File, with Parallel Parts
+
+```csharp
+MultipartUploadOptions options = new MultipartUploadOptions();
+options.PartSize = 16 * 1024 * 1024;
+options.MaxConcurrentParts = 4;
+options.Progress = new Progress<MultipartUploadProgress>(p =>
+    Console.WriteLine(p.BytesUploaded + " / " + p.TotalBytes + " bytes, " + p.PartsCompleted + " / " + p.TotalParts + " parts"));
+
+UploadResult result = await s3.Multipart.UploadFileAsync("my-bucket", "videos/raw.mp4", "/data/raw.mp4", "video/mp4", options);
+```
+
+Parallel parts need an independent stream per part, so `MaxConcurrentParts` above 1 is accepted only by `UploadFileAsync` and `UploadFromFactoryAsync(bucket, key, Func<Stream> factory, contentLength, ...)`. The factory is called once per part and must return a new readable, seekable stream over the whole content; S3Lite seeks it to the part's offset and disposes it afterwards. Memory use is about `MaxConcurrentParts` × the buffer size, not the part size, because parts are streamed.
+
+### Options
+
+| Property | Default | Range | Description |
+|---|---|---|---|
+| `MultipartThreshold` | 16 MiB | 0 to 5 GiB | Objects at or below this size use a single PUT |
+| `PartSize` | 8 MiB | 1 byte to 5 GiB | Requested part size; grown automatically (rounded up to 1 MiB) so the object fits in `MaximumPartCount` parts |
+| `MinimumPartSize` | 5 MiB | 1 byte to 5 GiB | Smallest allowed `PartSize` (the S3 limit for all but the last part); lower it only for servers that allow smaller parts |
+| `MaximumPartCount` | 10,000 | 1 to 10,000 | Maximum number of parts |
+| `MaxConcurrentParts` | 1 | 1 to 64 | Parts in flight at once; above 1 only with a file or stream factory |
+| `AbortOnFailure` | true | | Abort the upload when it fails or is canceled, so no incomplete parts are left stored |
+| `AbortTimeout` | 30 s | 1 s to 10 min | Time allowed for that abort, which runs even after cancellation |
+| `Progress` | null | | `IProgress<MultipartUploadProgress>` reported after each completed part |
+
+### Failure Behavior
+
+- S3Lite does not retry. The first failed part stops the upload (other in-flight parts are canceled), the upload is aborted when `AbortOnFailure` is true, and the original exception is rethrown.
+- The exception's `Data["UploadId"]` holds the upload ID. If the abort also fails, `Data["AbortException"]` holds that error, and the incomplete upload may still be stored.
+- `CompleteMultipartUploadAsync` checks the response body for an S3 `<Error>` document, which S3 may return with HTTP 200.
+- Add a bucket lifecycle rule (`AbortIncompleteMultipartUpload`, for example after 7 days) so uploads abandoned by crashed processes do not keep accruing storage charges.
+
+### Low-Level API
+
+Use the low-level calls to resume an upload after a restart, to upload parts from different machines, or to control part boundaries yourself:
+
+```csharp
+string uploadId = await s3.Multipart.CreateMultipartUploadAsync("my-bucket", "big.bin", "application/octet-stream");
+List<CompletedPart> parts = new List<CompletedPart>();
+
+try
+{
+    parts.Add(await s3.Multipart.UploadPartAsync("my-bucket", "big.bin", uploadId, 1, firstStream, firstLength));
+    parts.Add(await s3.Multipart.UploadPartAsync("my-bucket", "big.bin", uploadId, 2, secondStream, secondLength));
+    await s3.Multipart.CompleteMultipartUploadAsync("my-bucket", "big.bin", uploadId, parts);
+}
+catch (Exception)
+{
+    await s3.Multipart.AbortMultipartUploadAsync("my-bucket", "big.bin", uploadId);
+    throw;
+}
+
+// After a restart: find the upload and the parts already stored.
+ListMultipartUploadsResult uploads = await s3.Multipart.ListMultipartUploadsAsync("my-bucket", prefix: "big.bin");
+ListPartsResult stored = await s3.Multipart.ListPartsAsync("my-bucket", "big.bin", uploadId);
+```
+
+Every part except the last must be at least 5 MiB on AWS S3.
+
 ## Endpoint Guidance
 
 The right hostname depends on the request style you choose:
@@ -413,14 +471,59 @@ The repository uses Touchstone 1.x so the same shared descriptors can run throug
 
 The synthetic suites run against an in-process S3 server with no external dependencies. When credentials are configured, that server verifies every request's SigV4 signature and, for signed payloads, the body hash, the same way S3 does. The streaming suites also confirm that 64 MB transfers complete without buffering the object in memory.
 
-The live suites (`Connectivity` and `ObjectLifecycle`) run when a bucket is configured. v1.4.0 was validated against MinIO and Less3 (with signature validation enabled), for example:
+The multipart suites run against the same synthetic server, which stores parts on disk, verifies signatures, and can inject failures (a failing part, an error document on Complete, a failing abort, slow parts) to test abort, cancellation, and concurrency.
+
+The live suites (`Connectivity`, `ObjectLifecycle`, and `MultipartLifecycle`) run when a bucket is configured.
+
+### Validate Against MinIO and Less3 in Docker
+
+With Docker running, one command starts each server in a throwaway container on a free `127.0.0.1` port, prepares it, runs every suite against it, and removes the container:
 
 ```bash
-# MinIO
-dotnet run --framework net10.0 --project src/Test.Automated -- -e 127.0.0.1 -p 9000 -r us-east-1 --http --path-style -a ACCESS_KEY -s SECRET_KEY -b my-bucket
+dotnet run --framework net10.0 --project src/Test.Automated -- --docker all --results results.json
+```
 
-# Less3
-dotnet run --framework net10.0 --project src/Test.Automated -- -e 127.0.0.1 -p 8000 -r us-west-1 --http --path-style -a default -s default -b default
+- `--docker minio`, `--docker less3`, or `--docker all`. The command exits non-zero if Docker is not available; it never skips silently.
+- MinIO uses `pgsty/minio:RELEASE.2026-08-04T00-00-00Z` by default (Docker Hub `minio/minio` and quay.io no longer publish images); override with `--minio-image <image>`. A bucket is created with `mc`.
+- Less3 uses `jchristn77/less3:latest` by default; override with `--less3-image <image>`. Its generated `system.json` is copied out and `ValidateSignatures` is set to `true`, so signing is checked.
+- `--results results.json` writes `results-minio.json` and `results-less3.json`.
+- Containers and scratch files are removed when the run ends, fails, or is stopped with Ctrl+C.
+
+v1.5.0 results (net8.0 and net10.0): MinIO passed all 281 cases. Less3 passed 280 of 281; the one failure is a known Less3 4.1.1 defect: after a GET of a zero-byte object, Less3 does not release the object's lock, so the later DELETE in `ObjectLifecycle` `CleanupObjects` returns 500. It reproduces with plain `curl --aws-sigv4` and with earlier S3Lite versions.
+
+Behavior differences observed: MinIO's `ListMultipartUploads` only matches uploads whose key equals the `prefix` (AWS and Less3 also match shorter prefixes), so the live tests list by exact key.
+
+The same steps by hand:
+
+```bash
+SCRATCH=$(mktemp -d)
+
+# MinIO
+docker run -d --rm --name s3lite-minio -p 127.0.0.1:19000:9000 \
+  -e MINIO_ROOT_USER=s3liteadmin -e MINIO_ROOT_PASSWORD=s3litesecret123 \
+  pgsty/minio:RELEASE.2026-08-04T00-00-00Z server /data
+curl -s --retry 20 --retry-connrefused --retry-delay 1 http://127.0.0.1:19000/minio/health/live
+docker exec s3lite-minio sh -c 'mc alias set local http://127.0.0.1:9000 s3liteadmin s3litesecret123 && mc mb local/s3lite-test'
+
+# Less3, with signature validation enabled (its generated default is false)
+mkdir -p $SCRATCH/less3/db $SCRATCH/less3/logs $SCRATCH/less3/temp $SCRATCH/less3/disk
+docker run -d --name s3lite-less3-init jchristn77/less3:latest
+sleep 5
+docker cp s3lite-less3-init:/app/system.json $SCRATCH/less3/system.json && docker rm -f s3lite-less3-init
+sed -i.bak 's/"ValidateSignatures": false/"ValidateSignatures": true/' $SCRATCH/less3/system.json
+docker run -d --rm --name s3lite-less3 -p 127.0.0.1:18000:8000 \
+  -v $SCRATCH/less3/system.json:/app/system.json -v $SCRATCH/less3/db:/app/db \
+  -v $SCRATCH/less3/logs:/app/logs -v $SCRATCH/less3/temp:/app/temp -v $SCRATCH/less3/disk:/app/disk \
+  jchristn77/less3:latest
+curl -s --retry 20 --retry-all-errors --retry-delay 2 http://127.0.0.1:18000/healthz
+
+# Run every suite against each server (repeat with --framework net8.0)
+dotnet run --framework net10.0 --project src/Test.Automated -- -e 127.0.0.1 -p 19000 -r us-east-1 --http --path-style -a s3liteadmin -s s3litesecret123 -b s3lite-test
+dotnet run --framework net10.0 --project src/Test.Automated -- -e 127.0.0.1 -p 18000 -r us-west-1 --http --path-style -a default -s default -b default
+
+# Tear down
+docker rm -f s3lite-minio s3lite-less3
+rm -rf $SCRATCH
 ```
 
 ### Run the Console Runner
@@ -442,6 +545,7 @@ Optional arguments:
 - `--skip-cleanup`
 - `--skip-write-tests`
 - `--results <path>`
+- `--docker <minio|less3|all>`, `--minio-image <image>`, `--less3-image <image>`
 
 ### Run xUnit and NUnit
 

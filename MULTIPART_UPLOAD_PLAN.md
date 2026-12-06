@@ -335,16 +335,16 @@ Commit at the end of each phase on `feature/v1.5.0`. Before each commit: build w
 - [x] Synthetic high-level tests including large and allocation tests.
 
 ### Phase 5: Telemetry
-- [ ] Operation constants, parent span, metrics; telemetry tests; TELEMETRY.md; Grafana dashboard.
+- [x] Operation constants, parent span, metrics; telemetry tests; TELEMETRY.md; Grafana dashboard.
 
 ### Phase 6: Live validation
-- [ ] Extend `ObjectLifecycle` (section 7.2).
-- [ ] Implement `--docker` orchestration in the harness (section 7.3) and document it plus the manual steps in the README.
-- [ ] MinIO and Less3 runs through `--docker all`, on both frameworks; record the results.
+- [x] Extend `ObjectLifecycle` (section 7.2). Implemented as a separate live `MultipartLifecycle` suite to keep files under 500 lines.
+- [x] Implement `--docker` orchestration in the harness (section 7.3) and document it plus the manual steps in the README.
+- [x] MinIO and Less3 runs through `--docker all`, on both frameworks; record the results. net8.0 and net10.0: MinIO 281/281; Less3 280/281 (only the known zero-byte lock defect in `CleanupObjects`). MinIO matches `ListMultipartUploads` prefixes only against the full key, so the live tests list by exact key.
 
 ### Phase 7: Documentation
-- [ ] README, CHANGELOG, TELEMETRY.md, XML docs, csproj version and release notes (section 8).
-- [ ] Final style re-survey (section 6), full README accuracy review.
+- [x] README, CHANGELOG, TELEMETRY.md, XML docs, csproj version and release notes (section 8).
+- [x] Final style re-survey (section 6), full README accuracy review.
 
 ### Phase 8: Release, merge, archive
 1. [ ] Full verification: Release build with 0 warnings for all four target frameworks; `Test.Automated` (net8.0 and net10.0), `Test.Xunit`, `Test.Nunit`; MinIO and Less3 live runs.
