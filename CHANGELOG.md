@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.5.1 - 2026-12-07
+
+Fixes reading responses sent with `Transfer-Encoding: chunked`. No API changes.
+
+- Fix: S3-compatible endpoints that return response bodies with `Transfer-Encoding: chunked` instead of `Content-Length` (for example `s3.cstcloud.cn`, and many endpoints behind nginx or other reverse proxies) now work. Previously every operation that reads a response body failed with `InvalidOperationException: The REST response is configured with chunked transfer encoding.  Use ReadChunkAsync() instead.`: `Service.ListBucketsAsync`, `Bucket.ListAsync`, `Object.GetAsync`, `GetStreamAsync`, `GetToStreamAsync`, `DeleteMultipleAsync`, the multipart calls, and error responses, which surfaced that exception instead of the S3 error code. Reported in [RestWrapper#15](https://github.com/jchristn/RestWrapper/issues/15)
+- Dependency update: RestWrapper 3.3.3 -> 3.3.4, which contains the fix
+- Tests:
+  - The synthetic server can send every response body with `Transfer-Encoding: chunked` (HEAD and empty responses keep `Content-Length`)
+  - New `Synthetic-Chunked-{Anonymous,Authenticated,Streaming,Multipart}-{Internal,External}` suites rerun those synthetic suites with chunked responses
+  - New `Synthetic-ChunkedResponses-{Internal,External}` suites cover listing, object and streaming downloads, error documents, delete-multiple, and multipart with chunked responses, and check that the server really sent them chunked
+  - Fix `AssertThrows`/`AssertThrowsAsync`, which passed without an exception when the expected type was `InvalidOperationException`
+  - Streaming download tests accept the documented unknown-length behavior for chunked responses (`S3ObjectStream.ContentLength` is null and `Length` throws `NotSupportedException`)
+  - 281 -> 486 test cases; validated against MinIO (all pass) and Less3 (all pass except the known Less3 zero-byte object lock defect)
+
 ## v1.5.0 - 2026-12-06
 
 Multipart uploads ([#1](https://github.com/jchristn/S3Lite/issues/1)). Backward compatible apart from the behavior fixes listed below.

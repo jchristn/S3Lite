@@ -111,30 +111,46 @@ namespace Test.Shared
         {
             if (action == null) throw new ArgumentNullException(nameof(action));
 
+            // The failure is raised outside the try block so it cannot be swallowed when TException is
+            // InvalidOperationException (or a base type of it).
+            TException? caught = null;
+
             try
             {
                 action();
-                throw new InvalidOperationException("Expected exception of type " + typeof(TException).Name + " was not thrown.");
             }
             catch (TException exception)
             {
-                validator?.Invoke(exception);
+                caught = exception;
             }
+
+            if (caught == null)
+                throw new InvalidOperationException("Expected exception of type " + typeof(TException).Name + " was not thrown.");
+
+            validator?.Invoke(caught);
         }
 
         internal static async Task AssertThrowsAsync<TException>(Func<Task> action, Action<TException>? validator = null) where TException : Exception
         {
             if (action == null) throw new ArgumentNullException(nameof(action));
 
+            // The failure is raised outside the try block so it cannot be swallowed when TException is
+            // InvalidOperationException (or a base type of it).
+            TException? caught = null;
+
             try
             {
                 await action().ConfigureAwait(false);
-                throw new InvalidOperationException("Expected exception of type " + typeof(TException).Name + " was not thrown.");
             }
             catch (TException exception)
             {
-                validator?.Invoke(exception);
+                caught = exception;
             }
+
+            if (caught == null)
+                throw new InvalidOperationException("Expected exception of type " + typeof(TException).Name + " was not thrown.");
+
+            validator?.Invoke(caught);
         }
 
         internal static void AssertTrue(bool condition, string message)

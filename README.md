@@ -20,6 +20,11 @@ S3Lite keeps the surface area small while still covering the core bucket and obj
 - Built-in metrics and traces (BCL `Meter` / `ActivitySource` named `S3Lite`) for Prometheus, Tempo, Grafana, or any OTLP backend, with no exporter dependency
 - Multi-targeted package: `netstandard2.0`, `netstandard2.1`, `net8.0`, and `net10.0`
 
+## New in v1.5.1
+
+- Fix: responses sent with `Transfer-Encoding: chunked` (common with S3-compatible gateways and reverse proxies) are now read correctly. Previously every operation that reads a response body (listing buckets and objects, `GetAsync`, `GetStreamAsync`, multipart, delete-multiple, and error responses) failed with `InvalidOperationException: The REST response is configured with chunked transfer encoding`. Fixed by updating RestWrapper to 3.3.4 ([RestWrapper#15](https://github.com/jchristn/RestWrapper/issues/15))
+- See [CHANGELOG.md](CHANGELOG.md)
+
 ## New in v1.5.0
 
 - Added multipart uploads ([#1](https://github.com/jchristn/S3Lite/issues/1)) through `S3Client.Multipart`:
@@ -473,6 +478,8 @@ The synthetic suites run against an in-process S3 server with no external depend
 
 The multipart suites run against the same synthetic server, which stores parts on disk, verifies signatures, and can inject failures (a failing part, an error document on Complete, a failing abort, slow parts) to test abort, cancellation, and concurrency.
 
+The `Synthetic-Chunked-*` suites rerun the synthetic anonymous, authenticated, streaming, and multipart suites with the server sending every response body with `Transfer-Encoding: chunked` instead of `Content-Length`, the way many S3-compatible gateways and reverse proxies do. The `Synthetic-ChunkedResponses-*` suites also check that the server really sent chunked responses.
+
 The live suites (`Connectivity`, `ObjectLifecycle`, and `MultipartLifecycle`) run when a bucket is configured.
 
 ### Validate Against MinIO and Less3 in Docker
@@ -488,6 +495,8 @@ dotnet run --framework net10.0 --project src/Test.Automated -- --docker all --re
 - Less3 uses `jchristn77/less3:latest` by default; override with `--less3-image <image>`. Its generated `system.json` is copied out and `ValidateSignatures` is set to `true`, so signing is checked.
 - `--results results.json` writes `results-minio.json` and `results-less3.json`.
 - Containers and scratch files are removed when the run ends, fails, or is stopped with Ctrl+C.
+
+v1.5.1 results (net10.0): MinIO passed all 486 cases; Less3 passed 485 of 486, with the same known defect described below.
 
 v1.5.0 results (net8.0 and net10.0): MinIO passed all 281 cases. Less3 passed 280 of 281; the one failure is a known Less3 4.1.1 defect: after a GET of a zero-byte object, Less3 does not release the object's lock, so the later DELETE in `ObjectLifecycle` `CleanupObjects` returns 500. It reproduces with plain `curl --aws-sigv4` and with earlier S3Lite versions.
 

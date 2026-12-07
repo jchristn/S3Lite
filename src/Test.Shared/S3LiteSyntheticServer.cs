@@ -34,6 +34,7 @@ namespace Test.Shared
         private readonly HashSet<Task> _InFlight = new HashSet<Task>();
         private readonly object _InFlightLock = new object();
         private int _Disposed = 0;
+        private int _ChunkedResponsesSent = 0;
         private Task _ListenerTask = Task.CompletedTask;
 
         /// <summary>
@@ -52,6 +53,24 @@ namespace Test.Shared
         /// against x-amz-content-sha256.  Failures return 403 SignatureDoesNotMatch (or 400 BadDigest).
         /// </summary>
         internal bool ValidateSignatures { get; set; } = false;
+
+        /// <summary>
+        /// When true, response bodies are sent with HTTP 'Transfer-Encoding: chunked' instead of Content-Length.
+        /// HEAD responses and responses without a body keep Content-Length.  Defaults to the value of
+        /// <see cref="S3LiteSyntheticChunkedScope.Enabled"/> when the server is started.
+        /// </summary>
+        internal bool ChunkedResponses { get; set; } = false;
+
+        /// <summary>
+        /// Number of responses sent with 'Transfer-Encoding: chunked'.
+        /// </summary>
+        internal int ChunkedResponsesSent
+        {
+            get
+            {
+                return Volatile.Read(ref _ChunkedResponsesSent);
+            }
+        }
 
         /// <summary>
         /// Number of requests whose signature was validated successfully.
@@ -239,6 +258,7 @@ namespace Test.Shared
         {
             int port = GetAvailablePort();
             S3LiteSyntheticServer server = new S3LiteSyntheticServer(port);
+            server.ChunkedResponses = S3LiteSyntheticChunkedScope.Enabled;
             server._Listener.Start();
             server._ListenerTask = server.ListenAsync(server._CancellationTokenSource.Token);
             await Task.Delay(50, cancellationToken).ConfigureAwait(false);
@@ -401,6 +421,9 @@ namespace Test.Shared
 
         private async Task HandleContextAsync(HttpListenerContext context, CancellationToken cancellationToken)
         {
+            // Response writers send Content-Length unless chunked transfer encoding was selected here.
+            if (ChunkedResponses) context.Response.SendChunked = true;
+
             try
             {
                 S3LiteSyntheticRequest request = new S3LiteSyntheticRequest(context);
@@ -439,6 +462,7 @@ namespace Test.Shared
             {
                 try
                 {
+                    if (context.Response.SendChunked) Interlocked.Increment(ref _ChunkedResponsesSent);
                     context.Response.Close();
                 }
                 catch (Exception e) when (e is HttpListenerException || e is ObjectDisposedException)

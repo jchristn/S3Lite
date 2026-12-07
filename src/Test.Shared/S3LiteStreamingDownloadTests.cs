@@ -34,8 +34,7 @@ namespace Test.Shared
                 {
                     AssertEqual(SyntheticBucketName, stream.Bucket, "bucket");
                     AssertEqual(SyntheticHelloKey, stream.Key, "key");
-                    AssertEqual((long)expected.Length, stream.ContentLength ?? -1, "content length");
-                    AssertEqual((long)expected.Length, stream.Length, "stream length");
+                    AssertContentLength(server, (long)expected.Length, stream, "content length");
                     AssertEqual("text/plain", stream.ContentType, "content type");
                     AssertTrue(!String.IsNullOrEmpty(stream.ETag), "ETag should be populated.");
                     AssertTrue(stream.LastModified != null, "LastModified should be populated from x-amz-meta-s3b-last-modified.");
@@ -117,7 +116,7 @@ namespace Test.Shared
                 using (S3ObjectStream stream = await client.Object.GetStreamAsync(SyntheticBucketName, SyntheticHelloKey, headers: headers, token: ct).ConfigureAwait(false))
                 using (StreamReader reader = new StreamReader(stream))
                 {
-                    AssertEqual(4L, stream.ContentLength ?? -1, "partial content length");
+                    AssertContentLength(server, 4L, stream, "partial content length");
                     AssertEqual("from", await reader.ReadToEndAsync().ConfigureAwait(false), "partial content");
                 }
 
@@ -310,7 +309,7 @@ namespace Test.Shared
                 using (IncrementalHash hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256))
                 using (S3ObjectStream stream = await client.Object.GetStreamAsync(SyntheticBucketName, SyntheticGeneratedKey, token: ct).ConfigureAwait(false))
                 {
-                    AssertEqual(LargeStreamLength, stream.ContentLength ?? -1, "content length");
+                    AssertContentLength(server, LargeStreamLength, stream, "content length");
 
                     while (true)
                     {
@@ -352,6 +351,21 @@ namespace Test.Shared
                     AssertAllocatedLessThanQuarter(allocated, LargeStreamLength, "GetToStreamAsync download");
                 }
             }, cancellationToken).ConfigureAwait(false);
+        }
+
+        private static void AssertContentLength(S3LiteSyntheticServer server, long expected, S3ObjectStream stream, string label)
+        {
+            if (server.ChunkedResponses)
+            {
+                // A chunked response carries no Content-Length, so the length is unknown: ContentLength is null and
+                // Length throws, as documented on S3ObjectStream.
+                AssertNull(stream.ContentLength, label + " (chunked response)");
+                AssertThrows<NotSupportedException>(() => { long length = stream.Length; });
+                return;
+            }
+
+            AssertEqual(expected, stream.ContentLength ?? -1, label);
+            AssertEqual(expected, stream.Length, "stream length");
         }
     }
 }

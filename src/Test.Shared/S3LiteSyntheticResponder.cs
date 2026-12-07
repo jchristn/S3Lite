@@ -114,12 +114,27 @@ namespace Test.Shared
             }
 
             byte[] payload = data ?? Array.Empty<byte>();
-            response.ContentLength64 = payload.LongLength;
+            SetBodyFraming(response, payload.LongLength, sendBody);
 
             if (sendBody && payload.Length > 0)
             {
                 await response.OutputStream.WriteAsync(payload, 0, payload.Length).ConfigureAwait(false);
             }
+        }
+
+        /// <summary>
+        /// Frame the body with Content-Length, or leave it chunked when the server selected chunked transfer encoding
+        /// and a body will be sent.  HEAD responses and empty bodies always use Content-Length.
+        /// </summary>
+        /// <param name="response">Response.</param>
+        /// <param name="length">Body length, or the length a HEAD response describes.</param>
+        /// <param name="sendBody">False for HEAD responses.</param>
+        internal static void SetBodyFraming(HttpListenerResponse response, long length, bool sendBody)
+        {
+            if (response.SendChunked && sendBody && length > 0) return;
+
+            response.SendChunked = false;
+            response.ContentLength64 = length;
         }
 
         /// <summary>

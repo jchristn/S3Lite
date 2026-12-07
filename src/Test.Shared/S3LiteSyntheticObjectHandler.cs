@@ -139,7 +139,7 @@ namespace Test.Shared
             response.Headers["ETag"] = "\"generated-" + length.ToString() + "\"";
             response.Headers["x-amz-meta-s3b-last-modified"] = new DateTime(2026, 1, 2, 3, 4, 5, DateTimeKind.Utc).ToString("o");
             if (range > 0) response.Headers["Content-Range"] = "bytes " + rangeStart.ToString() + "-" + rangeEnd.ToString() + "/" + length.ToString();
-            response.ContentLength64 = count;
+            S3LiteSyntheticResponder.SetBodyFraming(response, count, !headOnly);
 
             if (headOnly || count == 0) return;
 
