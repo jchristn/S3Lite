@@ -69,6 +69,7 @@ namespace S3Lite
         /// <param name="maxKeys">Maximum key count.  Default 1000, minimum 1, maximum 1000.</param>
         /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
+        /// <param name="delimiter">Delimiter used to group matching keys into common prefixes, or null.</param>
         /// <returns>List bucket result.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxKeys"/> is less than 1 or greater than 1000.</exception>
@@ -81,7 +82,8 @@ namespace S3Lite
             string? continuationToken = null,
             int maxKeys = 1000,
             NameValueCollection? headers = null,
-            CancellationToken token = default)
+            CancellationToken token = default,
+            string? delimiter = null)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
             if (maxKeys < 1 || maxKeys > 1000) throw new ArgumentOutOfRangeException(nameof(maxKeys));
@@ -90,6 +92,7 @@ namespace S3Lite
                 .Add(Constants.QueryListType, "2")
                 .Add(Constants.QueryMaxKeys, maxKeys.ToString())
                 .Add(Constants.QueryPrefix, prefix)
+                .Add(Constants.QueryDelimiter, delimiter)
                 .Add(Constants.QueryMarker, marker)
                 .Add(Constants.QueryContinuationToken, continuationToken);
 

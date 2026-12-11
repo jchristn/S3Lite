@@ -170,6 +170,29 @@ namespace Test.Shared
             }, cancellationToken).ConfigureAwait(false);
         }
 
+        internal static async Task TestSyntheticBucketListDelimiterAsync(RequestTransportMode mode, CancellationToken cancellationToken)
+        {
+            await ExecuteWithSyntheticClientAsync(mode, false, async (server, httpClient, client, ct) =>
+            {
+                ListBucketResult result = await client.Bucket.ListAsync(
+                    bucket: SyntheticBucketName,
+                    prefix: null,
+                    marker: null,
+                    continuationToken: null,
+                    maxKeys: 1000,
+                    headers: null,
+                    token: ct,
+                    delimiter: "/").ConfigureAwait(false);
+
+                AssertEqual(1, result.Contents.Count, "delimiter-filtered object count");
+                AssertEqual(SyntheticHelloKey, result.Contents[0].Key, "delimiter-filtered object key");
+                AssertEqual(2, result.CommonPrefixes.Prefixes.Count, "delimiter common-prefix count");
+                AssertTrue(result.CommonPrefixes.Prefixes.Contains("folder/"), "List should include the folder/ common prefix.");
+                AssertTrue(result.CommonPrefixes.Prefixes.Contains("other/"), "List should include the other/ common prefix.");
+                AssertEqual(3, result.KeyCount, "delimiter result key count");
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
         internal static async Task TestSyntheticBucketWriteDeniedAsync(RequestTransportMode mode, CancellationToken cancellationToken)
         {
             await ExecuteWithSyntheticClientAsync(mode, false, async (server, httpClient, client, ct) =>
