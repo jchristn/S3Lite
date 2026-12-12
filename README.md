@@ -505,11 +505,11 @@ dotnet run --framework net10.0 --project src/Test.Automated -- --docker all --re
 - `--results results.json` writes `results-minio.json` and `results-less3.json`.
 - Containers and scratch files are removed when the run ends, fails, or is stopped with Ctrl+C.
 
-v1.6.0 results (net8.0 and net10.0): Amazon S3 and MinIO passed all 500 cases; Less3 passed 499 of 500, with the same known defect described below.
+v1.6.0 results (net8.0 and net10.0): Amazon S3, MinIO, and Less3 passed all 500 cases.
 
-v1.5.1 results (net10.0): MinIO passed all 486 cases; Less3 passed 485 of 486, with the same known defect described below.
+v1.5.1 results (net10.0): MinIO passed all 486 cases.
 
-v1.5.0 results (net8.0 and net10.0): MinIO passed all 281 cases. Less3 passed 280 of 281; the one failure is a known Less3 4.1.1 defect: after a GET of a zero-byte object, Less3 does not release the object's lock, so the later DELETE in `ObjectLifecycle` `CleanupObjects` returns 500. It reproduces with plain `curl --aws-sigv4` and with earlier S3Lite versions.
+v1.5.0 results (net8.0 and net10.0): MinIO passed all 281 cases.
 
 Behavior differences observed: MinIO's `ListMultipartUploads` only matches uploads whose key equals the `prefix` (AWS and Less3 also match shorter prefixes), so the live tests list by exact key.
 

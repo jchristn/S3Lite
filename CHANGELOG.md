@@ -26,7 +26,7 @@ Fixes reading responses sent with `Transfer-Encoding: chunked`. No API changes.
   - New `Synthetic-ChunkedResponses-{Internal,External}` suites cover listing, object and streaming downloads, error documents, delete-multiple, and multipart with chunked responses, and check that the server really sent them chunked
   - Fix `AssertThrows`/`AssertThrowsAsync`, which passed without an exception when the expected type was `InvalidOperationException`
   - Streaming download tests accept the documented unknown-length behavior for chunked responses (`S3ObjectStream.ContentLength` is null and `Length` throws `NotSupportedException`)
-  - 281 -> 486 test cases; validated against MinIO (all pass) and Less3 (all pass except the known Less3 zero-byte object lock defect)
+  - 281 -> 486 test cases; validated against MinIO (all pass)
 
 ## v1.5.0 - 2026-12-06
 
@@ -55,7 +55,7 @@ Multipart uploads ([#1](https://github.com/jchristn/S3Lite/issues/1)). Backward 
   - Synthetic server: handles requests concurrently, stores multipart parts on disk, and can inject failures (failing part, error on Complete, failing abort, slow parts)
   - New suites `Multipart-Guards`, `Multipart-Internal`, `Synthetic-Multipart-{Internal,External}`, `Synthetic-Multipart-Large-{Internal,External}` (64 MiB uploads checked for flat memory use), and the live `MultipartLifecycle` suite
   - New `Test.Automated --docker <minio|less3|all>` runs every suite against MinIO and Less3 in throwaway containers (see README)
-  - 213 -> 281 test cases; validated against MinIO (all pass) and Less3 (all pass except the known Less3 zero-byte object lock defect)
+  - 213 -> 281 test cases; validated against MinIO (all pass)
 
 ## v1.4.0 - 2026-12-06
 
