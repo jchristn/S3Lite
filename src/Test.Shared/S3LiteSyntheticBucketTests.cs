@@ -9,6 +9,7 @@ namespace Test.Shared
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using System.Xml.Linq;
     using AWSSignatureGenerator;
     using S3Lite;
     using S3Lite.ApiObjects;
@@ -167,6 +168,40 @@ namespace Test.Shared
 
                 AssertEqual(2, result.Contents.Count, "prefix-filtered object count");
                 AssertTrue(result.Contents.All(metadata => metadata.Key != null && metadata.Key.StartsWith("folder/", StringComparison.Ordinal)), "All listed keys should match the supplied prefix.");
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
+        internal static async Task TestSyntheticBucketListDelimiterAsync(RequestTransportMode mode, CancellationToken cancellationToken)
+        {
+            await ExecuteWithSyntheticClientAsync(mode, false, async (server, httpClient, client, ct) =>
+            {
+                using (HttpClient rawClient = server.CreateHttpClient())
+                {
+                    string xml = await rawClient.GetStringAsync(
+                        server.BaseUrl + "/" + SyntheticBucketName + "/?list-type=2&delimiter=%2F", ct).ConfigureAwait(false);
+                    List<XElement> wrappers = XDocument.Parse(xml).Root!.Elements("CommonPrefixes").ToList();
+                    AssertEqual(2, wrappers.Count, "common-prefix XML wrapper count");
+                    AssertTrue(wrappers.All(wrapper => wrapper.Elements("Prefix").Count() == 1), "Each common-prefix wrapper should contain one prefix.");
+                    AssertTrue(wrappers.Any(wrapper => wrapper.Element("Prefix")!.Value == "folder/"), "XML should contain the folder/ prefix.");
+                    AssertTrue(wrappers.Any(wrapper => wrapper.Element("Prefix")!.Value == "other/"), "XML should contain the other/ prefix.");
+                }
+
+                ListBucketResult result = await client.Bucket.ListAsync(
+                    bucket: SyntheticBucketName,
+                    prefix: null,
+                    marker: null,
+                    continuationToken: null,
+                    maxKeys: 1000,
+                    delimiter: "/",
+                    headers: null,
+                    token: ct).ConfigureAwait(false);
+
+                AssertEqual(1, result.Contents.Count, "delimiter-filtered object count");
+                AssertEqual(SyntheticHelloKey, result.Contents[0].Key, "delimiter-filtered object key");
+                AssertEqual(2, result.CommonPrefixes.Prefixes.Count, "delimiter common-prefix count");
+                AssertTrue(result.CommonPrefixes.Prefixes.Contains("folder/"), "List should include the folder/ common prefix.");
+                AssertTrue(result.CommonPrefixes.Prefixes.Contains("other/"), "List should include the other/ common prefix.");
+                AssertEqual(3, result.KeyCount, "delimiter result key count");
             }, cancellationToken).ConfigureAwait(false);
         }
 

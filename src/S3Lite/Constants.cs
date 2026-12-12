@@ -36,6 +36,7 @@
         internal static string QueryListType = "list-type";
         internal static string QueryMaxKeys = "max-keys";
         internal static string QueryPrefix = "prefix";
+        internal static string QueryDelimiter = "delimiter";
         internal static string QueryMarker = "marker";
         internal static string QueryContinuationToken = "continuation-token";
         internal static string QueryUploads = "uploads";

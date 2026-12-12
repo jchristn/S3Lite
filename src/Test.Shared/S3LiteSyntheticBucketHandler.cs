@@ -59,6 +59,7 @@ namespace Test.Shared
         private async Task HandleListAsync(S3LiteSyntheticRequest request, string bucketName)
         {
             string? prefix = request.QueryValue("prefix");
+            string? delimiter = request.QueryValue("delimiter");
             string? marker = request.QueryValue("marker");
             string? maxKeysText = request.QueryValue("max-keys");
             int maxKeys = maxKeysText != null && Int32.TryParse(maxKeysText, out int parsedMaxKeys) ? parsedMaxKeys : 1000;
@@ -69,6 +70,33 @@ namespace Test.Shared
             {
                 if (!buckets.TryGetValue(bucketName, out S3LiteSyntheticBucket? bucket) || bucket == null) return null;
 
+                List<S3LiteSyntheticObject> filteredObjects = bucket.Objects.Values
+                    .Where(obj => String.IsNullOrEmpty(prefix) || obj.Key.StartsWith(prefix, StringComparison.Ordinal))
+                    .OrderBy(obj => obj.Key, StringComparer.Ordinal)
+                    .ToList();
+
+                List<(string SortKey, ObjectMetadata? Metadata, string? CommonPrefix)> entries = new List<(string, ObjectMetadata?, string?)>();
+                HashSet<string> commonPrefixes = new HashSet<string>(StringComparer.Ordinal);
+                foreach (S3LiteSyntheticObject obj in filteredObjects)
+                {
+                    if (!String.IsNullOrEmpty(delimiter))
+                    {
+                        string objectPrefix = prefix ?? "";
+                        int delimiterIndex = obj.Key.IndexOf(delimiter, objectPrefix.Length, StringComparison.Ordinal);
+                        if (delimiterIndex >= 0)
+                        {
+                            string commonPrefix = obj.Key.Substring(0, delimiterIndex + delimiter.Length);
+                            if (commonPrefixes.Add(commonPrefix)) entries.Add((commonPrefix, null, commonPrefix));
+                            continue;
+                        }
+                    }
+
+                    ObjectMetadata objectMetadata = new ObjectMetadata(obj.Key, obj.LastModifiedUtc, obj.ETag, obj.Data.LongLength, _Store.Owner);
+                    entries.Add((obj.Key, objectMetadata, null));
+                }
+
+                entries = entries.OrderBy(entry => entry.SortKey, StringComparer.Ordinal).ToList();
+
                 int startIndex = 0;
                 if (continuationToken != null)
                 {
@@ -76,27 +104,26 @@ namespace Test.Shared
                 }
                 else if (!String.IsNullOrEmpty(marker))
                 {
-                    List<string> markerOrderedKeys = bucket.Objects.Keys.OrderBy(key => key, StringComparer.Ordinal).ToList();
-                    int markerIndex = markerOrderedKeys.FindIndex(key => String.Equals(key, marker, StringComparison.Ordinal));
+                    int markerIndex = entries.FindIndex(entry => String.Equals(entry.SortKey, marker, StringComparison.Ordinal));
                     if (markerIndex >= 0) startIndex = markerIndex + 1;
                 }
 
-                List<S3LiteSyntheticObject> filteredObjects = bucket.Objects.Values
-                    .Where(obj => String.IsNullOrEmpty(prefix) || obj.Key.StartsWith(prefix, StringComparison.Ordinal))
-                    .OrderBy(obj => obj.Key, StringComparer.Ordinal)
-                    .ToList();
-
-                List<S3LiteSyntheticObject> page = filteredObjects.Skip(startIndex).Take(maxKeys).ToList();
-                bool isTruncated = (startIndex + page.Count) < filteredObjects.Count;
+                List<(string SortKey, ObjectMetadata? Metadata, string? CommonPrefix)> page = entries.Skip(startIndex).Take(maxKeys).ToList();
+                bool isTruncated = (startIndex + page.Count) < entries.Count;
                 string? nextToken = isTruncated ? (startIndex + page.Count).ToString() : null;
 
                 List<ObjectMetadata> metadata = page
-                    .Select(obj => new ObjectMetadata(obj.Key, obj.LastModifiedUtc, obj.ETag, obj.Data.LongLength, _Store.Owner))
+                    .Where(entry => entry.Metadata != null)
+                    .Select(entry => entry.Metadata!)
+                    .ToList();
+                List<CommonPrefixes> prefixes = page
+                    .Where(entry => entry.CommonPrefix != null)
+                    .Select(entry => new CommonPrefixes(new List<string> { entry.CommonPrefix! }))
                     .ToList();
 
                 headers["x-amz-bucket-region"] = bucket.Region;
 
-                return new ListBucketResult(bucket.Name, metadata, metadata.Count, maxKeys, prefix, marker, null, isTruncated, nextToken, null, bucket.Region);
+                return new ListBucketResult(bucket.Name, metadata, page.Count, maxKeys, prefix, marker, delimiter, isTruncated, nextToken, prefixes, bucket.Region);
             });
 
             if (result == null)

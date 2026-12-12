@@ -2,6 +2,8 @@
 {
     using System;
     using System.Collections.Generic;
+    using System.Linq;
+    using System.Text.Json.Serialization;
     using System.Xml.Serialization;
 
     /// <summary>
@@ -83,18 +85,7 @@
         /// Delimiter.
         /// </summary>
         [XmlElement(ElementName = "Delimiter", IsNullable = true)]
-        public string? Delimiter
-        {
-            get
-            {
-                return _Delimiter;
-            }
-            set
-            {
-                if (value == null || value.Length == 0) _Delimiter = "/";
-                else _Delimiter = value;
-            }
-        }
+        public string? Delimiter { get; set; } = null;
 
         /// <summary>
         /// Encoding type.
@@ -123,8 +114,17 @@
         /// <summary>
         /// Common prefixes.
         /// </summary>
-        [XmlElement(ElementName = "CommonPrefixes", IsNullable = true)]
-        public CommonPrefixes CommonPrefixes { get; set; } = new CommonPrefixes();
+        [XmlIgnore]
+        public CommonPrefixes CommonPrefixes =>
+            new CommonPrefixes(
+                this.CommonPrefixElements.SelectMany(item => item.Prefixes).ToList()
+            );
+
+        /// <summary>
+        /// XML representation of common prefixes, with one element per prefix.
+        /// </summary>
+        [XmlElement(ElementName = "CommonPrefixes")]
+        public List<CommonPrefixes> CommonPrefixElements { get; set; } = new List<CommonPrefixes>();
 
         /// <summary>
         /// Bucket region string.  Not included in the XML, but rather as the HTTP header x-amz-bucket-region.
@@ -138,7 +138,6 @@
         private int _KeyCount = 0;
         private int _MaxKeys = 1000;
         private string _Prefix = "";
-        private string _Delimiter = "/";
 
         #endregion
 
@@ -177,7 +176,7 @@
             string? delimiter = null,
             bool isTruncated = false,
             string? nextToken = null,
-            CommonPrefixes? prefixes = null,
+            List<CommonPrefixes>? prefixes = null,
             string bucketRegion = "us-west-1")
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));
@@ -190,9 +189,50 @@
             IsTruncated = isTruncated;
             NextContinuationToken = nextToken;
             if (contents != null) Contents = contents;
-            if (prefixes != null) CommonPrefixes = prefixes;
+            if (prefixes != null) CommonPrefixElements.AddRange(prefixes);
             BucketRegion = bucketRegion;
         }
+
+        /// <summary>
+        /// Instantiate.
+        /// </summary>
+        /// <param name="name">Name.</param>
+        /// <param name="contents">Contents.</param>
+        /// <param name="keyCount">Key count.</param>
+        /// <param name="maxKeys">Max keys.</param>
+        /// <param name="prefix">Prefix.</param>
+        /// <param name="marker">Marker.</param>
+        /// <param name="delimiter">Delimiter.</param>
+        /// <param name="isTruncated">Is truncated.</param>
+        /// <param name="nextToken">Next continuation token.</param>
+        /// <param name="prefixes">Prefixes</param>
+        /// <param name="bucketRegion">Bucket region.</param>
+        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is null or empty.</exception>
+        public ListBucketResult(
+            string name,
+            List<ObjectMetadata> contents,
+            int keyCount,
+            int maxKeys,
+            string? prefix = null,
+            string? marker = null,
+            string? delimiter = null,
+            bool isTruncated = false,
+            string? nextToken = null,
+            CommonPrefixes? prefixes = null,
+            string bucketRegion = "us-west-1")
+            : this(
+                name,
+                contents,
+                keyCount,
+                maxKeys,
+                prefix,
+                marker,
+                delimiter,
+                isTruncated,
+                nextToken,
+                prefixes != null ? new List<CommonPrefixes> { prefixes } : null,
+                bucketRegion)
+        { }
 
         #endregion
 

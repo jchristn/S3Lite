@@ -67,6 +67,7 @@ namespace S3Lite
         /// <param name="marker">Marker (start-after key), or null.</param>
         /// <param name="continuationToken">Continuation token from a previous truncated result, or null.</param>
         /// <param name="maxKeys">Maximum key count.  Default 1000, minimum 1, maximum 1000.</param>
+        /// <param name="delimiter">Delimiter used to group matching keys into common prefixes, or null.</param>
         /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
         /// <returns>List bucket result.</returns>
@@ -80,6 +81,7 @@ namespace S3Lite
             string? marker = null,
             string? continuationToken = null,
             int maxKeys = 1000,
+            string? delimiter = null,
             NameValueCollection? headers = null,
             CancellationToken token = default)
         {
@@ -90,6 +92,7 @@ namespace S3Lite
                 .Add(Constants.QueryListType, "2")
                 .Add(Constants.QueryMaxKeys, maxKeys.ToString())
                 .Add(Constants.QueryPrefix, prefix)
+                .Add(Constants.QueryDelimiter, delimiter)
                 .Add(Constants.QueryMarker, marker)
                 .Add(Constants.QueryContinuationToken, continuationToken);
 

@@ -11,6 +11,7 @@ namespace Test.Shared
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using System.Xml.Linq;
     using RestWrapper;
     using S3Lite;
     using S3Lite.ApiObjects;
@@ -40,12 +41,39 @@ namespace Test.Shared
                     new TestCaseDescriptor(suiteId, "Sha256StreamMatchesByteArray", "Sha256(Stream) matches Sha256(byte[])", ct => TestSha256StreamMatchesByteArrayAsync()),
                     new TestCaseDescriptor(suiteId, "WebExceptionBuilderParsesError", "WebExceptionBuilder copies S3 XML error metadata", ct => TestWebExceptionBuilderParsesErrorAsync()),
                     new TestCaseDescriptor(suiteId, "WebExceptionBuilderWithoutStatus", "WebExceptionBuilder throws when status code is unavailable", ct => TestWebExceptionBuilderWithoutStatusAsync()),
+                    new TestCaseDescriptor(suiteId, "ListBucketCommonPrefixes", "Bucket listing XML preserves each common prefix", ct => TestListBucketCommonPrefixesAsync()),
                     new TestCaseDescriptor(suiteId, "CombineGatewayPathNormalization", "CombineGatewayPath normalizes prefix and signed-path slashes", ct => TestCombineGatewayPathNormalizationAsync()),
                     new TestCaseDescriptor(suiteId, "BoundedReadStreamBehavior", "BoundedReadStream exposes exactly contentLength bytes from the current position and never closes the source", ct => TestBoundedReadStreamBehaviorAsync()),
                     new TestCaseDescriptor(suiteId, "BoundedReadStreamAsyncReads", "BoundedReadStream async and Memory reads honor the window and detect short sources", ct => TestBoundedReadStreamAsyncReadsAsync()),
                     new TestCaseDescriptor(suiteId, "TryParseLastModified", "TryParseLastModified parses the metadata header and tolerates missing or malformed values", ct => TestTryParseLastModifiedAsync()),
                     new TestCaseDescriptor(suiteId, "BuildRestResponseStreamGuards", "The streaming BuildRestResponse overload rejects a null stream and a negative length", ct => TestBuildRestResponseStreamGuardsAsync())
                 });
+        }
+
+        internal static Task TestListBucketCommonPrefixesAsync()
+        {
+            SerializationHelper serializer = new SerializationHelper();
+            string xml = "<ListBucketResult xmlns=\"http://s3.amazonaws.com/doc/2006-03-01/\">"
+                + "<CommonPrefixes><Prefix>folder/</Prefix></CommonPrefixes>"
+                + "<CommonPrefixes><Prefix>other&amp;more/</Prefix></CommonPrefixes></ListBucketResult>";
+            ListBucketResult result = serializer.DeserializeXml<ListBucketResult>(xml);
+            AssertEqual(2, result.CommonPrefixes.Prefixes.Count, "deserialized common-prefix count");
+            AssertEqual("folder/", result.CommonPrefixes.Prefixes[0], "first common prefix");
+            AssertEqual("other&more/", result.CommonPrefixes.Prefixes[1], "second common prefix");
+
+            result.CommonPrefixElements.Add(new CommonPrefixes(new List<string> { "third/" }));
+            AssertEqual(3, result.CommonPrefixes.Prefixes.Count, "updated common-prefix count");
+            AssertEqual("third/", result.CommonPrefixes.Prefixes[2], "updated common prefix");
+            List<XElement> elements = XDocument.Parse(serializer.SerializeXml(result)).Root!.Elements("CommonPrefixes").ToList();
+            AssertEqual(3, elements.Count, "serialized common-prefix count");
+            AssertTrue(elements.All(element => element.Elements("Prefix").Count() == 1), "Each common-prefix element should have one prefix.");
+            AssertEqual("other&more/", elements[1].Element("Prefix")!.Value, "serialized common prefix");
+
+            ListBucketResult empty = serializer.DeserializeXml<ListBucketResult>("<ListBucketResult />");
+            AssertEqual(0, empty.CommonPrefixes.Prefixes.Count, "absent common prefixes");
+            AssertNull(empty.Delimiter, "absent delimiter");
+            AssertEqual("/", serializer.DeserializeXml<ListBucketResult>("<ListBucketResult><Delimiter>/</Delimiter></ListBucketResult>").Delimiter, "response delimiter");
+            return Task.CompletedTask;
         }
 
         internal static Task TestCombineGatewayPathNormalizationAsync()
