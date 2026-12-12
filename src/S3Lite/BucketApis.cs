@@ -67,9 +67,9 @@ namespace S3Lite
         /// <param name="marker">Marker (start-after key), or null.</param>
         /// <param name="continuationToken">Continuation token from a previous truncated result, or null.</param>
         /// <param name="maxKeys">Maximum key count.  Default 1000, minimum 1, maximum 1000.</param>
+        /// <param name="delimiter">Delimiter used to group matching keys into common prefixes, or null.</param>
         /// <param name="headers">Additional headers to add to the request, or null.</param>
         /// <param name="token">Cancellation token.</param>
-        /// <param name="delimiter">Delimiter used to group matching keys into common prefixes, or null.</param>
         /// <returns>List bucket result.</returns>
         /// <exception cref="ArgumentNullException">Thrown when <paramref name="bucket"/> is null or empty.</exception>
         /// <exception cref="ArgumentOutOfRangeException">Thrown when <paramref name="maxKeys"/> is less than 1 or greater than 1000.</exception>
@@ -81,9 +81,9 @@ namespace S3Lite
             string? marker = null,
             string? continuationToken = null,
             int maxKeys = 1000,
+            string? delimiter = null,
             NameValueCollection? headers = null,
-            CancellationToken token = default,
-            string? delimiter = null)
+            CancellationToken token = default)
         {
             if (String.IsNullOrEmpty(bucket)) throw new ArgumentNullException(nameof(bucket));
             if (maxKeys < 1 || maxKeys > 1000) throw new ArgumentOutOfRangeException(nameof(maxKeys));

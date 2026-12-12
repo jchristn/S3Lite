@@ -192,9 +192,9 @@ namespace Test.Shared
                     marker: null,
                     continuationToken: null,
                     maxKeys: 1000,
+                    delimiter: "/",
                     headers: null,
-                    token: ct,
-                    delimiter: "/").ConfigureAwait(false);
+                    token: ct).ConfigureAwait(false);
 
                 AssertEqual(1, result.Contents.Count, "delimiter-filtered object count");
                 AssertEqual(SyntheticHelloKey, result.Contents[0].Key, "delimiter-filtered object key");

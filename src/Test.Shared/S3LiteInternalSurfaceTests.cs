@@ -71,6 +71,8 @@ namespace Test.Shared
 
             ListBucketResult empty = serializer.DeserializeXml<ListBucketResult>("<ListBucketResult />");
             AssertEqual(0, empty.CommonPrefixes.Prefixes.Count, "absent common prefixes");
+            AssertNull(empty.Delimiter, "absent delimiter");
+            AssertEqual("/", serializer.DeserializeXml<ListBucketResult>("<ListBucketResult><Delimiter>/</Delimiter></ListBucketResult>").Delimiter, "response delimiter");
             return Task.CompletedTask;
         }
 

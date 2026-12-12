@@ -85,18 +85,7 @@
         /// Delimiter.
         /// </summary>
         [XmlElement(ElementName = "Delimiter", IsNullable = true)]
-        public string? Delimiter
-        {
-            get
-            {
-                return _Delimiter;
-            }
-            set
-            {
-                if (value == null || value.Length == 0) _Delimiter = "/";
-                else _Delimiter = value;
-            }
-        }
+        public string? Delimiter { get; set; } = null;
 
         /// <summary>
         /// Encoding type.
@@ -149,7 +138,6 @@
         private int _KeyCount = 0;
         private int _MaxKeys = 1000;
         private string _Prefix = "";
-        private string _Delimiter = "/";
 
         #endregion
 
