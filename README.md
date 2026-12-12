@@ -253,6 +253,8 @@ ListBucketResult filtered = await s3.Bucket.ListAsync("my-bucket", prefix: "imag
 
 ListBucketResult page = await s3.Bucket.ListAsync("my-bucket", continuationToken: "token-value", maxKeys: 100);
 
+ListBucketResult delimited = await s3.Bucket.ListAsync("my-bucket", prefix: "photos/", delimiter: "/");
+
 await s3.Bucket.DeleteAsync("my-bucket");
 ```
 

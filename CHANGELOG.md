@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add delimiter support to bucket listings, including multiple common prefixes.
+
 ## v1.5.1 - 2026-12-07
 
 Fixes reading responses sent with `Transfer-Encoding: chunked`. No API changes.
