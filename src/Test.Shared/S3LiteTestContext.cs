@@ -61,7 +61,10 @@ namespace Test.Shared
                 _BatchObjectKeyTwo,
                 _StreamObjectKey,
                 _PatternObjectKey,
-                _EmptyStreamObjectKey
+                _EmptyStreamObjectKey,
+                _ObjectPrefix + "delimiter-test/direct.txt",
+                _ObjectPrefix + "delimiter-test/first/item.txt",
+                _ObjectPrefix + "delimiter-test/second/item.txt"
             };
         }
 

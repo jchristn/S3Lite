@@ -46,6 +46,7 @@ namespace Test.Shared
                     CreateWriteCaseOrSkip(settings, suiteId, "WriteSpecialCharacterObject", "Object.WriteAsync stores keys with spaces", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteSpecialCharacterObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "ReadSpecialCharacterObject", "Object.GetAsync reads keys with spaces", bucketRequiredReason, writeTestsSkippedReason, ct => TestReadSpecialCharacterObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "ListByPrefix", "Bucket.ListAsync filters by the suite prefix", bucketRequiredReason, writeTestsSkippedReason, ct => TestListByPrefixAsync(context, ct)),
+                    CreateWriteCaseOrSkip(settings, suiteId, "ListByDelimiter", "Bucket.ListAsync returns multiple common prefixes", bucketRequiredReason, writeTestsSkippedReason, ct => TestListByDelimiterAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "WriteStreamObject", "Object.WriteAsync(Stream) uploads a seekable 1 MB stream", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteStreamObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "ReadStreamObject", "Object.GetStreamAsync reads the streamed 1 MB object", bucketRequiredReason, writeTestsSkippedReason, ct => TestReadStreamObjectAsync(context, ct)),
                     CreateWriteCaseOrSkip(settings, suiteId, "WriteNonSeekableStreamObject", "Object.WriteAsync(Stream) uploads a non-seekable stream of just over 5 MB", bucketRequiredReason, writeTestsSkippedReason, ct => TestWriteNonSeekableStreamObjectAsync(context, ct)),
@@ -241,6 +242,30 @@ namespace Test.Shared
             Require(keys.Contains(context.LargeObjectKey), "Prefix listing did not include '" + context.LargeObjectKey + "'.");
             Require(keys.Contains(context.EmptyObjectKey), "Prefix listing did not include '" + context.EmptyObjectKey + "'.");
             Require(keys.Contains(context.SpecialObjectKey), "Prefix listing did not include '" + context.SpecialObjectKey + "'.");
+        }
+
+        internal static async Task TestListByDelimiterAsync(S3LiteTestContext context, CancellationToken cancellationToken)
+        {
+            S3Client client = context.CreateClient();
+            string prefix = context.ObjectPrefix + "delimiter-test/";
+            string firstPrefix = prefix + "first/";
+            string secondPrefix = prefix + "second/";
+            string directKey = prefix + "direct.txt";
+            byte[] data = context.GetUtf8Bytes("delimiter test");
+
+            await client.Object.WriteAsync(context.BucketName, directKey, data, token: cancellationToken).ConfigureAwait(false);
+            await client.Object.WriteAsync(context.BucketName, firstPrefix + "item.txt", data, token: cancellationToken).ConfigureAwait(false);
+            await client.Object.WriteAsync(context.BucketName, secondPrefix + "item.txt", data, token: cancellationToken).ConfigureAwait(false);
+
+            ListBucketResult result = await client.Bucket.ListAsync(
+                context.BucketName, prefix: prefix, delimiter: "/", token: cancellationToken).ConfigureAwait(false);
+
+            Require(!result.IsTruncated, "Delimiter listing unexpectedly returned a truncated page.");
+            Require(result.CommonPrefixes.Prefixes.Count == 2, "Delimiter listing did not return exactly two common prefixes.");
+            Require(result.CommonPrefixes.Prefixes.Contains(firstPrefix), "Delimiter listing did not include '" + firstPrefix + "'.");
+            Require(result.CommonPrefixes.Prefixes.Contains(secondPrefix), "Delimiter listing did not include '" + secondPrefix + "'.");
+            Require(result.Contents.Count == 1 && result.Contents[0].Key == directKey,
+                "Delimiter listing should return only the direct child object.");
         }
 
         internal static async Task TestWriteBatchObjectsAsync(S3LiteTestContext context, CancellationToken cancellationToken)

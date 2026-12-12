@@ -9,6 +9,7 @@ namespace Test.Shared
     using System.Text;
     using System.Threading;
     using System.Threading.Tasks;
+    using System.Xml.Linq;
     using AWSSignatureGenerator;
     using S3Lite;
     using S3Lite.ApiObjects;
@@ -174,6 +175,17 @@ namespace Test.Shared
         {
             await ExecuteWithSyntheticClientAsync(mode, false, async (server, httpClient, client, ct) =>
             {
+                using (HttpClient rawClient = server.CreateHttpClient())
+                {
+                    string xml = await rawClient.GetStringAsync(
+                        server.BaseUrl + "/" + SyntheticBucketName + "/?list-type=2&delimiter=%2F", ct).ConfigureAwait(false);
+                    List<XElement> wrappers = XDocument.Parse(xml).Root!.Elements("CommonPrefixes").ToList();
+                    AssertEqual(2, wrappers.Count, "common-prefix XML wrapper count");
+                    AssertTrue(wrappers.All(wrapper => wrapper.Elements("Prefix").Count() == 1), "Each common-prefix wrapper should contain one prefix.");
+                    AssertTrue(wrappers.Any(wrapper => wrapper.Element("Prefix")!.Value == "folder/"), "XML should contain the folder/ prefix.");
+                    AssertTrue(wrappers.Any(wrapper => wrapper.Element("Prefix")!.Value == "other/"), "XML should contain the other/ prefix.");
+                }
+
                 ListBucketResult result = await client.Bucket.ListAsync(
                     bucket: SyntheticBucketName,
                     prefix: null,
