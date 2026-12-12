@@ -116,10 +116,10 @@ namespace Test.Shared
                     .Where(entry => entry.Metadata != null)
                     .Select(entry => entry.Metadata!)
                     .ToList();
-                List<CommonPrefixes> prefixes = page
-                    .Where(entry => entry.CommonPrefix != null)
-                    .Select(entry => new CommonPrefixes(new List<string> { entry.CommonPrefix! }))
-                    .ToList();
+                CommonPrefixes prefixes = new CommonPrefixes(
+                    page.Where(entry => entry.CommonPrefix != null)
+                        .Select(entry => entry.CommonPrefix!)
+                        .ToList());
 
                 headers["x-amz-bucket-region"] = bucket.Region;
 

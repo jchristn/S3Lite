@@ -4,7 +4,7 @@
 		<TargetFrameworks>netstandard2.0;netstandard2.1;net8.0;net10.0</TargetFrameworks>
 		<Nullable>enable</Nullable>
 		<LangVersion>latest</LangVersion>
-		<Version>1.5.1</Version>
+		<Version>1.6.0</Version>
 		<GenerateDocumentationFile>True</GenerateDocumentationFile>
 		<Authors>Joel Christner</Authors>
 		<Description>Lightweight Amazon S3 client without the heft and dependency drag of the official library.</Description>
@@ -16,7 +16,7 @@
 		<RepositoryUrl>https://github.com/jchristn/s3lite</RepositoryUrl>
 		<RepositoryType>git</RepositoryType>
 		<PackageTags>aws s3 client storage minio less3 localstack opentelemetry metrics tracing stream streaming multipart upload</PackageTags>
-		<PackageReleaseNotes>Fix reading responses sent with Transfer-Encoding: chunked (S3-compatible gateways and reverse proxies): listing, downloads, multipart, delete-multiple and error responses previously failed with InvalidOperationException. Updates RestWrapper to 3.3.4.</PackageReleaseNotes>
+		<PackageReleaseNotes>Adds delimiter support to Bucket.ListAsync, returning every common prefix. The delimiter parameter precedes headers and token, so callers passing those by position must update. ListBucketResult.Delimiter is now null when the response has none. Updates System.Text.Json to 10.0.16 for security advisories.</PackageReleaseNotes>
 		<PackageLicenseFile>LICENSE.md</PackageLicenseFile>
 		<IncludeSymbols>True</IncludeSymbols>
 		<SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -44,6 +44,11 @@
 		<PackageReference Include="AWSSignatureGenerator" Version="1.1.2" />
 		<PackageReference Include="PrettyId" Version="2.0.3" />
 		<PackageReference Include="RestWrapper" Version="3.3.4" />
+	</ItemGroup>
+
+	<!-- Raises the version RestWrapper brings in, which has known vulnerabilities; net10.0 uses the framework's copy. -->
+	<ItemGroup Condition="'$(TargetFramework)' != 'net10.0'">
+		<PackageReference Include="System.Text.Json" Version="10.0.16" />
 	</ItemGroup>
 
 	<ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' Or '$(TargetFramework)' == 'netstandard2.1'">

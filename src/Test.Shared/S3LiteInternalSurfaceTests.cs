@@ -42,6 +42,10 @@ namespace Test.Shared
                     new TestCaseDescriptor(suiteId, "WebExceptionBuilderParsesError", "WebExceptionBuilder copies S3 XML error metadata", ct => TestWebExceptionBuilderParsesErrorAsync()),
                     new TestCaseDescriptor(suiteId, "WebExceptionBuilderWithoutStatus", "WebExceptionBuilder throws when status code is unavailable", ct => TestWebExceptionBuilderWithoutStatusAsync()),
                     new TestCaseDescriptor(suiteId, "ListBucketCommonPrefixes", "Bucket listing XML preserves each common prefix", ct => TestListBucketCommonPrefixesAsync()),
+                    new TestCaseDescriptor(suiteId, "ListBucketResultConstructors", "ListBucketResult constructor accepts omitted, null, and multiple common prefixes", ct => TestListBucketResultConstructorsAsync()),
+                    new TestCaseDescriptor(suiteId, "ListBucketResultCommonPrefixesSetter", "ListBucketResult.CommonPrefixes can be replaced and cleared", ct => TestListBucketResultCommonPrefixesSetterAsync()),
+                    new TestCaseDescriptor(suiteId, "ListBucketResultJson", "ListBucketResult JSON round-trips common prefixes once", ct => TestListBucketResultJsonAsync()),
+                    new TestCaseDescriptor(suiteId, "ListBucketResultDelimiterXml", "ListBucketResult XML includes the delimiter only when set", ct => TestListBucketResultDelimiterXmlAsync()),
                     new TestCaseDescriptor(suiteId, "CombineGatewayPathNormalization", "CombineGatewayPath normalizes prefix and signed-path slashes", ct => TestCombineGatewayPathNormalizationAsync()),
                     new TestCaseDescriptor(suiteId, "BoundedReadStreamBehavior", "BoundedReadStream exposes exactly contentLength bytes from the current position and never closes the source", ct => TestBoundedReadStreamBehaviorAsync()),
                     new TestCaseDescriptor(suiteId, "BoundedReadStreamAsyncReads", "BoundedReadStream async and Memory reads honor the window and detect short sources", ct => TestBoundedReadStreamAsyncReadsAsync()),
@@ -73,6 +77,64 @@ namespace Test.Shared
             AssertEqual(0, empty.CommonPrefixes.Prefixes.Count, "absent common prefixes");
             AssertNull(empty.Delimiter, "absent delimiter");
             AssertEqual("/", serializer.DeserializeXml<ListBucketResult>("<ListBucketResult><Delimiter>/</Delimiter></ListBucketResult>").Delimiter, "response delimiter");
+            return Task.CompletedTask;
+        }
+
+        internal static Task TestListBucketResultConstructorsAsync()
+        {
+            // These calls also guard source compatibility: a second constructor differing only in the
+            // prefixes type makes the first two ambiguous and fails the build.
+            List<ObjectMetadata> contents = new List<ObjectMetadata>();
+            ListBucketResult omitted = new ListBucketResult("bucket", contents, 0, 1000);
+            AssertEqual(0, omitted.CommonPrefixes.Prefixes.Count, "omitted common prefixes");
+            AssertNull(omitted.Delimiter, "omitted delimiter");
+
+            ListBucketResult explicitNull = new ListBucketResult("bucket", contents, 0, 1000, null, null, null, false, null, null, "us-west-1");
+            AssertEqual(0, explicitNull.CommonPrefixes.Prefixes.Count, "null common prefixes");
+
+            ListBucketResult multiple = new ListBucketResult("bucket", contents, 2, 1000, delimiter: "/", prefixes: new CommonPrefixes(new List<string> { "a/", "b/" }));
+            AssertEqual(2, multiple.CommonPrefixes.Prefixes.Count, "constructed common prefixes");
+
+            List<XElement> elements = XDocument.Parse(new SerializationHelper().SerializeXml(multiple)).Root!.Elements("CommonPrefixes").ToList();
+            AssertEqual(2, elements.Count, "one XML element per constructed prefix");
+            AssertTrue(elements.All(element => element.Elements("Prefix").Count() == 1), "Each common-prefix element should have one prefix.");
+            return Task.CompletedTask;
+        }
+
+        internal static Task TestListBucketResultCommonPrefixesSetterAsync()
+        {
+            ListBucketResult result = new ListBucketResult();
+            result.CommonPrefixes = new CommonPrefixes(new List<string> { "a/", "b/" });
+            AssertEqual(2, result.CommonPrefixElements.Count, "assigned elements");
+            AssertEqual("a/,b/", String.Join(",", result.CommonPrefixes.Prefixes), "assigned prefixes in order");
+
+            result.CommonPrefixes = new CommonPrefixes(new List<string> { "c/" });
+            AssertEqual("c/", String.Join(",", result.CommonPrefixes.Prefixes), "assignment replaces earlier prefixes");
+
+            result.CommonPrefixes = null!;
+            AssertEqual(0, result.CommonPrefixes.Prefixes.Count, "null clears prefixes");
+
+            result.CommonPrefixElements = null!;
+            AssertEqual(0, result.CommonPrefixes.Prefixes.Count, "null elements are treated as empty");
+            return Task.CompletedTask;
+        }
+
+        internal static Task TestListBucketResultJsonAsync()
+        {
+            ListBucketResult result = new ListBucketResult();
+            result.CommonPrefixes = new CommonPrefixes(new List<string> { "a/", "b/" });
+            string json = System.Text.Json.JsonSerializer.Serialize(result);
+            AssertTrue(!json.Contains("CommonPrefixElements"), "JSON should not repeat the prefixes as CommonPrefixElements.");
+            ListBucketResult copy = System.Text.Json.JsonSerializer.Deserialize<ListBucketResult>(json)!;
+            AssertEqual("a/,b/", String.Join(",", copy.CommonPrefixes.Prefixes), "JSON round-trip prefixes");
+            return Task.CompletedTask;
+        }
+
+        internal static Task TestListBucketResultDelimiterXmlAsync()
+        {
+            SerializationHelper serializer = new SerializationHelper();
+            AssertEqual(0, XDocument.Parse(serializer.SerializeXml(new ListBucketResult())).Root!.Elements("Delimiter").Count(), "unset delimiter elements");
+            AssertEqual("|", XDocument.Parse(serializer.SerializeXml(new ListBucketResult { Delimiter = "|" })).Root!.Element("Delimiter")!.Value, "set delimiter");
             return Task.CompletedTask;
         }
 

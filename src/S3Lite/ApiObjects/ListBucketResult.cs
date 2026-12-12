@@ -82,7 +82,7 @@
         }
 
         /// <summary>
-        /// Delimiter.
+        /// Delimiter used to group keys into common prefixes, or null when the listing was not delimited.
         /// </summary>
         [XmlElement(ElementName = "Delimiter", IsNullable = true)]
         public string? Delimiter { get; set; } = null;
@@ -112,19 +112,50 @@
         public List<ObjectMetadata> Contents { get; set; } = new List<ObjectMetadata>();
 
         /// <summary>
-        /// Common prefixes.
+        /// Common prefixes, flattened from <see cref="CommonPrefixElements"/>.
+        /// Each read returns a new object, so changes to the returned object are not kept; assign this property to replace the prefixes.
+        /// Assigning null clears them.
         /// </summary>
         [XmlIgnore]
-        public CommonPrefixes CommonPrefixes =>
-            new CommonPrefixes(
-                this.CommonPrefixElements.SelectMany(item => item.Prefixes).ToList()
-            );
+        public CommonPrefixes CommonPrefixes
+        {
+            get
+            {
+                return new CommonPrefixes(
+                    CommonPrefixElements
+                        .Where(element => element != null && element.Prefixes != null)
+                        .SelectMany(element => element.Prefixes)
+                        .ToList());
+            }
+            set
+            {
+                List<CommonPrefixes> elements = new List<CommonPrefixes>();
+                if (value != null && value.Prefixes != null)
+                {
+                    foreach (string prefix in value.Prefixes) elements.Add(new CommonPrefixes(new List<string> { prefix }));
+                }
+
+                _CommonPrefixElements = elements;
+            }
+        }
 
         /// <summary>
-        /// XML representation of common prefixes, with one element per prefix.
+        /// XML representation of common prefixes, with one element per prefix as Amazon S3 sends them.
+        /// Most callers should use <see cref="CommonPrefixes"/>.  Not included in JSON, where <see cref="CommonPrefixes"/> carries the same values.
         /// </summary>
         [XmlElement(ElementName = "CommonPrefixes")]
-        public List<CommonPrefixes> CommonPrefixElements { get; set; } = new List<CommonPrefixes>();
+        [JsonIgnore]
+        public List<CommonPrefixes> CommonPrefixElements
+        {
+            get
+            {
+                return _CommonPrefixElements;
+            }
+            set
+            {
+                _CommonPrefixElements = value ?? new List<CommonPrefixes>();
+            }
+        }
 
         /// <summary>
         /// Bucket region string.  Not included in the XML, but rather as the HTTP header x-amz-bucket-region.
@@ -138,6 +169,7 @@
         private int _KeyCount = 0;
         private int _MaxKeys = 1000;
         private string _Prefix = "";
+        private List<CommonPrefixes> _CommonPrefixElements = new List<CommonPrefixes>();
 
         #endregion
 
@@ -176,7 +208,7 @@
             string? delimiter = null,
             bool isTruncated = false,
             string? nextToken = null,
-            List<CommonPrefixes>? prefixes = null,
+            CommonPrefixes? prefixes = null,
             string bucketRegion = "us-west-1")
         {
             if (String.IsNullOrEmpty(name)) throw new ArgumentNullException(nameof(name));
@@ -189,50 +221,9 @@
             IsTruncated = isTruncated;
             NextContinuationToken = nextToken;
             if (contents != null) Contents = contents;
-            if (prefixes != null) CommonPrefixElements.AddRange(prefixes);
+            if (prefixes != null) CommonPrefixes = prefixes;
             BucketRegion = bucketRegion;
         }
-
-        /// <summary>
-        /// Instantiate.
-        /// </summary>
-        /// <param name="name">Name.</param>
-        /// <param name="contents">Contents.</param>
-        /// <param name="keyCount">Key count.</param>
-        /// <param name="maxKeys">Max keys.</param>
-        /// <param name="prefix">Prefix.</param>
-        /// <param name="marker">Marker.</param>
-        /// <param name="delimiter">Delimiter.</param>
-        /// <param name="isTruncated">Is truncated.</param>
-        /// <param name="nextToken">Next continuation token.</param>
-        /// <param name="prefixes">Prefixes</param>
-        /// <param name="bucketRegion">Bucket region.</param>
-        /// <exception cref="ArgumentNullException">Thrown when <paramref name="name"/> is null or empty.</exception>
-        public ListBucketResult(
-            string name,
-            List<ObjectMetadata> contents,
-            int keyCount,
-            int maxKeys,
-            string? prefix = null,
-            string? marker = null,
-            string? delimiter = null,
-            bool isTruncated = false,
-            string? nextToken = null,
-            CommonPrefixes? prefixes = null,
-            string bucketRegion = "us-west-1")
-            : this(
-                name,
-                contents,
-                keyCount,
-                maxKeys,
-                prefix,
-                marker,
-                delimiter,
-                isTruncated,
-                nextToken,
-                prefixes != null ? new List<CommonPrefixes> { prefixes } : null,
-                bucketRegion)
-        { }
 
         #endregion
 
@@ -250,6 +241,15 @@
         public bool ShouldSerializeMarker()
         {
             return !String.IsNullOrEmpty(Marker);
+        }
+
+        /// <summary>
+        /// Helper method for XML serialization.
+        /// </summary>
+        /// <returns>Boolean</returns>
+        public bool ShouldSerializeDelimiter()
+        {
+            return !String.IsNullOrEmpty(Delimiter);
         }
 
         /// <summary>

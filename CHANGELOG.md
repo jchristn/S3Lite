@@ -1,8 +1,18 @@
 # Changelog
 
-## Unreleased
+## v1.6.0 - 2026-12-11
 
-- Add delimiter support to bucket listings, including multiple common prefixes.
+Delimiter support for bucket listings ([#7](https://github.com/jchristn/S3Lite/pull/7), thanks to [Devin Lyons](https://github.com/devinlyons)).
+
+- `Bucket.ListAsync` accepts a `delimiter`, which groups keys into common prefixes (for example, `delimiter: "/"` lists one folder level)
+- Fix: `ListBucketResult.CommonPrefixes` returns every common prefix. S3 sends one `<CommonPrefixes>` element per prefix, and only the first was kept
+- Added `ListBucketResult.CommonPrefixElements`, the XML form with one element per prefix. It is not included in JSON
+- Behavior changes to check when upgrading:
+  - In `Bucket.ListAsync`, `delimiter` comes before `headers` and `token`. Callers that pass either of those by position need to use named arguments, and assemblies compiled against an earlier version must be recompiled
+  - `ListBucketResult.Delimiter` is null when the response has no delimiter; it previously reported `/`. Serialized XML omits the element when it is unset
+  - `ListBucketResult.CommonPrefixes` returns a new object on each read, so adding to the returned list has no effect. Assign the property instead
+- Dependency update: System.Text.Json 10.0.16 on `netstandard2.0`, `netstandard2.1`, and `net8.0`, for [GHSA-jhxf-6qff-p2jg](https://github.com/advisories/GHSA-jhxf-6qff-p2jg) and [GHSA-mr7c-36pq-2g89](https://github.com/advisories/GHSA-mr7c-36pq-2g89)
+- Tests: 486 -> 500 cases, covering delimited listings (synthetic, paged, and live), common prefix XML and JSON, and `ListBucketResult` construction
 
 ## v1.5.1 - 2026-12-07
 

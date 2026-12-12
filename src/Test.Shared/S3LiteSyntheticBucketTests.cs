@@ -205,6 +205,38 @@ namespace Test.Shared
             }, cancellationToken).ConfigureAwait(false);
         }
 
+        internal static async Task TestSyntheticBucketListDelimiterPagingAsync(RequestTransportMode mode, CancellationToken cancellationToken)
+        {
+            await ExecuteWithSyntheticClientAsync(mode, false, async (server, httpClient, client, ct) =>
+            {
+                List<string> keys = new List<string>();
+                List<string> prefixes = new List<string>();
+                string? continuationToken = null;
+                int pages = 0;
+
+                do
+                {
+                    ListBucketResult page = await client.Bucket.ListAsync(
+                        SyntheticBucketName, continuationToken: continuationToken, maxKeys: 1, delimiter: "/", token: ct).ConfigureAwait(false);
+                    AssertEqual(1, page.Contents.Count + page.CommonPrefixes.Prefixes.Count, "entries per page");
+                    AssertEqual("/", page.Delimiter, "page delimiter");
+                    keys.AddRange(page.Contents.Select(item => item.Key!));
+                    prefixes.AddRange(page.CommonPrefixes.Prefixes);
+                    continuationToken = page.IsTruncated ? page.NextContinuationToken : null;
+                    pages++;
+                }
+                while (continuationToken != null && pages < 10);
+
+                AssertEqual(3, pages, "page count");
+                AssertEqual(SyntheticHelloKey, String.Join(",", keys), "paged keys");
+                AssertEqual("folder/,other/", String.Join(",", prefixes), "paged common prefixes");
+
+                ListBucketResult undelimited = await client.Bucket.ListAsync(SyntheticBucketName, token: ct).ConfigureAwait(false);
+                AssertNull(undelimited.Delimiter, "delimiter of an undelimited listing");
+                AssertEqual(0, undelimited.CommonPrefixes.Prefixes.Count, "common prefixes of an undelimited listing");
+            }, cancellationToken).ConfigureAwait(false);
+        }
+
         internal static async Task TestSyntheticBucketWriteDeniedAsync(RequestTransportMode mode, CancellationToken cancellationToken)
         {
             await ExecuteWithSyntheticClientAsync(mode, false, async (server, httpClient, client, ct) =>

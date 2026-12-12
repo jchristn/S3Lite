@@ -20,6 +20,12 @@ S3Lite keeps the surface area small while still covering the core bucket and obj
 - Built-in metrics and traces (BCL `Meter` / `ActivitySource` named `S3Lite`) for Prometheus, Tempo, Grafana, or any OTLP backend, with no exporter dependency
 - Multi-targeted package: `netstandard2.0`, `netstandard2.1`, `net8.0`, and `net10.0`
 
+## New in v1.6.0
+
+- `Bucket.ListAsync` accepts a `delimiter`, so you can list one folder level at a time; the groups are returned in `ListBucketResult.CommonPrefixes`
+- Upgrading: `delimiter` comes before `headers` and `token` in `ListAsync`, so pass those two by name. `ListBucketResult.Delimiter` is now null when the response has no delimiter
+- See [CHANGELOG.md](CHANGELOG.md)
+
 ## New in v1.5.1
 
 - Fix: responses sent with `Transfer-Encoding: chunked` (common with S3-compatible gateways and reverse proxies) are now read correctly. Previously every operation that reads a response body (listing buckets and objects, `GetAsync`, `GetStreamAsync`, multipart, delete-multiple, and error responses) failed with `InvalidOperationException: The REST response is configured with chunked transfer encoding`. Fixed by updating RestWrapper to 3.3.4 ([RestWrapper#15](https://github.com/jchristn/RestWrapper/issues/15))
@@ -254,6 +260,7 @@ ListBucketResult filtered = await s3.Bucket.ListAsync("my-bucket", prefix: "imag
 ListBucketResult page = await s3.Bucket.ListAsync("my-bucket", continuationToken: "token-value", maxKeys: 100);
 
 ListBucketResult delimited = await s3.Bucket.ListAsync("my-bucket", prefix: "photos/", delimiter: "/");
+foreach (string folder in delimited.CommonPrefixes.Prefixes) Console.WriteLine(folder); // photos/2025/, photos/2026/
 
 await s3.Bucket.DeleteAsync("my-bucket");
 ```
@@ -497,6 +504,8 @@ dotnet run --framework net10.0 --project src/Test.Automated -- --docker all --re
 - Less3 uses `jchristn77/less3:latest` by default; override with `--less3-image <image>`. Its generated `system.json` is copied out and `ValidateSignatures` is set to `true`, so signing is checked.
 - `--results results.json` writes `results-minio.json` and `results-less3.json`.
 - Containers and scratch files are removed when the run ends, fails, or is stopped with Ctrl+C.
+
+v1.6.0 results (net8.0 and net10.0): Amazon S3 and MinIO passed all 500 cases; Less3 passed 499 of 500, with the same known defect described below.
 
 v1.5.1 results (net10.0): MinIO passed all 486 cases; Less3 passed 485 of 486, with the same known defect described below.
 
